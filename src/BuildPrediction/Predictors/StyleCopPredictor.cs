@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Xml;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 
 namespace Microsoft.Build.Prediction.Predictors
 {
@@ -48,9 +49,9 @@ namespace Microsoft.Build.Prediction.Predictors
             // Find the StyleCop settings file as an input. If the override settings file is specified and valid,
             // it's used. Else fall back to finding the project settings file. Note that the validation or lack thereof
             // mimics what StyleCop actually does.
-            string styleCopSettingsFile = TryGetOverrideSettingsFile(projectInstance, out string styleCopOverrideSettingsFile)
+            string styleCopSettingsFile = TryGetOverrideSettingsFile(predictionReporter.FileSystem, projectInstance, out string styleCopOverrideSettingsFile)
                 ? styleCopOverrideSettingsFile
-                : GetProjectSettingsFile(projectInstance.Directory);
+                : GetProjectSettingsFile(predictionReporter.FileSystem, projectInstance.Directory);
             if (!string.IsNullOrEmpty(styleCopSettingsFile))
             {
                 predictionReporter.ReportInputFile(styleCopSettingsFile);
@@ -63,7 +64,7 @@ namespace Microsoft.Build.Prediction.Predictors
             {
                 string addinPath = item.GetMetadataValue("FullPath");
                 string expandedAddinPath = Environment.ExpandEnvironmentVariables(addinPath);
-                if (Directory.Exists(expandedAddinPath))
+                if (predictionReporter.FileSystem.DirectoryExists(expandedAddinPath))
                 {
                     predictionReporter.ReportInputDirectory(expandedAddinPath);
                 }
@@ -81,22 +82,22 @@ namespace Microsoft.Build.Prediction.Predictors
             // If the need for absolute completeness arises, it should be added and those consumers will just need to deal.
         }
 
-        private static string GetProjectSettingsFile(string projectDir)
+        private static string GetProjectSettingsFile(MSBuildFileSystemBase fileSystem, string projectDir)
         {
             string possibleSettingsPath = Path.Combine(projectDir, StyleCopSettingsDefaultFileName);
-            if (File.Exists(possibleSettingsPath))
+            if (fileSystem.FileExists(possibleSettingsPath))
             {
                 return possibleSettingsPath;
             }
 
             possibleSettingsPath = Path.Combine(projectDir, StyleCopSettingsAlternateFileName);
-            if (File.Exists(possibleSettingsPath))
+            if (fileSystem.FileExists(possibleSettingsPath))
             {
                 return possibleSettingsPath;
             }
 
             possibleSettingsPath = Path.Combine(projectDir, StyleCopSettingsLegacyFileName);
-            if (File.Exists(possibleSettingsPath))
+            if (fileSystem.FileExists(possibleSettingsPath))
             {
                 return possibleSettingsPath;
             }
@@ -104,7 +105,7 @@ namespace Microsoft.Build.Prediction.Predictors
             return null;
         }
 
-        private bool TryGetOverrideSettingsFile(ProjectInstance projectInstance, out string settingsFile)
+        private bool TryGetOverrideSettingsFile(MSBuildFileSystemBase fileSystem, ProjectInstance projectInstance, out string settingsFile)
         {
             settingsFile = projectInstance.GetPropertyValue(StyleCopOverrideSettingsFilePropertyName);
 
@@ -118,12 +119,12 @@ namespace Microsoft.Build.Prediction.Predictors
                 settingsFile = Path.Combine(projectInstance.Directory, settingsFile);
 
                 // Ignore the override settings file when it's missing
-                if (!File.Exists(settingsFile))
+                if (!fileSystem.FileExists(settingsFile))
                 {
                     return false;
                 }
 
-                using (var reader = new StreamReader(settingsFile))
+                using (TextReader reader = fileSystem.ReadFile(settingsFile))
                 using (XmlReader xmlReader = XmlReader.Create(reader, _xmlReaderSettings))
                 {
                     var xmlDocument = new XmlDocument() { XmlResolver = null };

@@ -31,7 +31,7 @@ public sealed class GenerateRuntimeConfigurationFilesPredictor : IProjectPredict
         if (!string.IsNullOrEmpty(userRuntimeConfig))
         {
             string userRuntimeConfigFullPath = Path.Combine(projectInstance.Directory, userRuntimeConfig);
-            if (File.Exists(userRuntimeConfigFullPath))
+            if (predictionReporter.FileSystem.FileExists(userRuntimeConfigFullPath))
             {
                 predictionReporter.ReportInputFile(userRuntimeConfigFullPath);
             }

@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
-using System.IO;
 using Microsoft.Build.Execution;
 
 namespace Microsoft.Build.Prediction.Predictors
@@ -57,7 +56,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 var projectReferenceRootDir = projectReferenceItem.GetMetadataValue("RootDir");
                 var projectReferenceDirectory = projectReferenceItem.GetMetadataValue("Directory");
                 var appConfigFile = projectReferenceRootDir + projectReferenceDirectory + AppConfigFileName;
-                if (File.Exists(appConfigFile))
+                if (predictionReporter.FileSystem.FileExists(appConfigFile))
                 {
                     predictionReporter.ReportInputFile(appConfigFile);
                 }

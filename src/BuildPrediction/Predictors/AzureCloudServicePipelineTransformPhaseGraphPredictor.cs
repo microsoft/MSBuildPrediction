@@ -72,7 +72,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Emulates the CollectFilesFromReference target.
                 foreach (ProjectItemInstance item in referencedProjectInstance.GetItems(ReferenceItemsPredictor.ReferenceItemName))
                 {
-                    if (ReferenceItemsPredictor.TryGetReferenceItemFilePath(referencedProjectInstance, item, out string filePath))
+                    if (ReferenceItemsPredictor.TryGetReferenceItemFilePath(predictionReporter.FileSystem, referencedProjectInstance, item, out string filePath))
                     {
                         // The item will be relative to the referenced project, not the current ccproj, so make the path absolute.
                         string fullPath = Path.GetFullPath(Path.Combine(referencedProjectInstance.Directory, filePath));

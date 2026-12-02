@@ -80,12 +80,12 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Make absolute
                 source = Path.GetFullPath(Path.Combine(item.Project.Directory, source)).TrimEnd(DirectorySeparatorChars);
 
-                if (File.Exists(source))
+                if (predictionReporter.FileSystem.FileExists(source))
                 {
                     // If the source is a known file, we can easily predict the inputs and outputs
                     ProcessFile(source, Path.GetFileName(source), destinationFolders, null, predictionReporter);
                 }
-                else if (Directory.Exists(source))
+                else if (predictionReporter.FileSystem.DirectoryExists(source))
                 {
                     // If the source is a known directory, we can use the rest of the metadata to do a precise prediction.
                     var matcher = new Matcher(item, source);
@@ -163,7 +163,7 @@ namespace Microsoft.Build.Prediction.Predictors
             if (searchPattern.Contains(Path.DirectorySeparatorChar))
             {
                 string effectiveSourceDirectory = Path.GetDirectoryName(Path.Combine(sourceDirectory, searchPattern));
-                if (!Directory.Exists(effectiveSourceDirectory))
+                if (!predictionReporter.FileSystem.DirectoryExists(effectiveSourceDirectory))
                 {
                     enumerateFiles = false;
                 }
@@ -171,7 +171,7 @@ namespace Microsoft.Build.Prediction.Predictors
 
             if (enumerateFiles)
             {
-                foreach (string sourceFile in Directory.EnumerateFiles(sourceDirectory, searchPattern))
+                foreach (string sourceFile in predictionReporter.FileSystem.EnumerateFiles(sourceDirectory, searchPattern))
                 {
                     string fileName = sourceFile.Substring(sourceDirectory.Length + 1);
                     if (matcher.IsMatch(fileName, destinationSubDirectory, isFile: true))
@@ -184,7 +184,7 @@ namespace Microsoft.Build.Prediction.Predictors
             // Doing recursion manually so we can consider DirExcludes
             if (isRecursive)
             {
-                foreach (string childSourceDirectory in Directory.EnumerateDirectories(sourceDirectory))
+                foreach (string childSourceDirectory in predictionReporter.FileSystem.EnumerateDirectories(sourceDirectory))
                 {
                     string childSourceName = Path.GetFileName(childSourceDirectory);
                     string childDestinationSubDirectory = !string.IsNullOrEmpty(destinationSubDirectory)

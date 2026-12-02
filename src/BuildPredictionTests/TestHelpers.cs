@@ -11,6 +11,7 @@ using Microsoft.Build.Construction;
 using Microsoft.Build.Definition;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 using Microsoft.Build.Graph;
 using Xunit;
 
@@ -114,18 +115,19 @@ namespace Microsoft.Build.Prediction.Tests
             return ProjectInstance.FromProjectRootElement(projectRootElement, projectOptions);
         }
 
-        public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance)
+        public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance, MSBuildFileSystemBase fileSystem = null)
         {
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
             var predictionReporter = new ProjectPredictionReporter(
                 projectPredictionCollector,
                 projectInstance,
-                predictor.GetType().Name);
+                predictor.GetType().Name,
+                fileSystem);
             predictor.PredictInputsAndOutputs(projectInstance, predictionReporter);
             return projectPredictionCollector.Predictions;
         }
 
-        public static ProjectPredictions GetProjectPredictions(this IProjectGraphPredictor predictor, string projectFile)
+        public static ProjectPredictions GetProjectPredictions(this IProjectGraphPredictor predictor, string projectFile, MSBuildFileSystemBase fileSystem = null)
         {
             var graph = new ProjectGraph(projectFile, _globalProperties, new ProjectCollection());
             var entryPointNode = graph.EntryPointNodes.Single();
@@ -133,7 +135,8 @@ namespace Microsoft.Build.Prediction.Tests
             var predictionReporter = new ProjectPredictionReporter(
                 projectPredictionCollector,
                 entryPointNode.ProjectInstance,
-                predictor.GetType().Name);
+                predictor.GetType().Name,
+                fileSystem);
             predictor.PredictInputsAndOutputs(entryPointNode, predictionReporter);
             return projectPredictionCollector.Predictions;
         }

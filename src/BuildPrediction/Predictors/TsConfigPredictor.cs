@@ -40,7 +40,7 @@ namespace Microsoft.Build.Prediction.Predictors
             foreach (string configFile in configFiles)
             {
                 string configFileFullPath = Path.Combine(projectInstance.Directory, configFile);
-                string configFileContent = File.ReadAllText(configFileFullPath);
+                string configFileContent = predictionReporter.FileSystem.ReadFileAllText(configFileFullPath);
                 bool isTsConfig = Path.GetFileName(configFile).Equals(TsConfigFileName, PathComparer.Comparison);
 
                 TsConfig tsConfig;
@@ -108,12 +108,12 @@ namespace Microsoft.Build.Prediction.Predictors
                         }
 
                         // Some globs might point to non-existent paths.
-                        if (!Directory.Exists(directoryToEnumerate))
+                        if (!predictionReporter.FileSystem.DirectoryExists(directoryToEnumerate))
                         {
                             continue;
                         }
 
-                        foreach (string file in Directory.EnumerateFiles(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
+                        foreach (string file in predictionReporter.FileSystem.EnumerateFiles(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
                         {
                             if (finalGlob.IsMatch(file))
                             {
@@ -121,7 +121,7 @@ namespace Microsoft.Build.Prediction.Predictors
                             }
                         }
 
-                        foreach (string directory in Directory.EnumerateDirectories(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
+                        foreach (string directory in predictionReporter.FileSystem.EnumerateDirectories(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
                         {
                             directoriesToEnumerate.Enqueue(directory);
                         }

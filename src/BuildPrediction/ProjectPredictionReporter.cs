@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 
 namespace Microsoft.Build.Prediction
 {
@@ -23,6 +24,8 @@ namespace Microsoft.Build.Prediction
 
         private readonly string _predictorName;
 
+        private readonly MSBuildFileSystemBase _fileSystem;
+
         /// <summary>Initializes a new instance of the <see cref="ProjectPredictionReporter"/> struct.</summary>
         /// <remarks>
         /// Internal to avoid public creation.
@@ -30,12 +33,23 @@ namespace Microsoft.Build.Prediction
         internal ProjectPredictionReporter(
             IProjectPredictionCollector predictionCollector,
             ProjectInstance projectInstance,
-            string predictorName)
+            string predictorName,
+            MSBuildFileSystemBase fileSystem = null)
         {
             _predictionCollector = predictionCollector;
             _projectInstance = projectInstance;
             _predictorName = predictorName;
+            _fileSystem = fileSystem;
         }
+
+        /// <summary>
+        /// Gets the file system predictors should use for all file system access, such as existence checks, directory enumeration, and file reads.
+        /// </summary>
+        /// <remarks>
+        /// This is <see cref="ProjectPredictionOptions.FileSystem"/> when provided, or the physical file system otherwise.
+        /// Using it rather than <c>System.IO.File</c> or <c>System.IO.Directory</c> lets hosts observe or virtualize predictor file system access.
+        /// </remarks>
+        public MSBuildFileSystemBase FileSystem => _fileSystem ?? DefaultFileSystem.Instance;
 
         /// <summary>
         /// Report a prediction for an input file.

@@ -23,7 +23,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 // ClInclude items aren't directly used by the build process, but they're usually read during compilation of a cpp file via #include
                 // Because of this, they're merely a hint and might not actually be read, so check for file existence.
                 string clIncludeFullPath = Path.Combine(projectInstance.Directory, item.EvaluatedInclude);
-                if (File.Exists(clIncludeFullPath))
+                if (predictionReporter.FileSystem.FileExists(clIncludeFullPath))
                 {
                     predictionReporter.ReportInputFile(clIncludeFullPath);
                 }

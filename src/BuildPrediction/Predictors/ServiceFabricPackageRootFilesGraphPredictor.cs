@@ -58,10 +58,9 @@ namespace Microsoft.Build.Prediction.Predictors
                 AddPackageRootFilesFromItems(projectReference.ProjectInstance.GetItems(ContentItemsPredictor.ContentItemName), projectFolder, fullPackageRootPath, predictionReporter);
 
                 // Add files under the package root path.
-                if (Directory.Exists(fullPackageRootPath))
+                if (predictionReporter.FileSystem.DirectoryExists(fullPackageRootPath))
                 {
-                    string[] packageRootFilesInFileSystem = Directory.GetFiles(fullPackageRootPath, "*", SearchOption.AllDirectories);
-                    foreach (string packageRootFileInFileSystem in packageRootFilesInFileSystem)
+                    foreach (string packageRootFileInFileSystem in predictionReporter.FileSystem.EnumerateFiles(fullPackageRootPath, "*", SearchOption.AllDirectories))
                     {
                         predictionReporter.ReportInputFile(packageRootFileInFileSystem);
                     }

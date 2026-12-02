@@ -72,10 +72,10 @@ namespace Microsoft.Build.Prediction.Predictors
                 applicationPackageRootFolder = Path.Combine(projectInstance.Directory, applicationPackageRootFolder);
             }
 
-            foreach (string directory in Directory.EnumerateDirectories(applicationPackageRootFolder))
+            foreach (string directory in predictionReporter.FileSystem.EnumerateDirectories(applicationPackageRootFolder))
             {
                 string serviceManifestFile = Path.Combine(directory, ServiceManifestFileName);
-                if (File.Exists(serviceManifestFile))
+                if (predictionReporter.FileSystem.FileExists(serviceManifestFile))
                 {
                     predictionReporter.ReportInputFile(serviceManifestFile);
                 }

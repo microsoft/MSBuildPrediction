@@ -5,9 +5,11 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 
 namespace Microsoft.Build.Prediction.Predictors
 {
@@ -29,7 +31,8 @@ namespace Microsoft.Build.Prediction.Predictors
         private readonly List<string> _emptyList = new List<string>(0);
 
         // Often rulesets are reused across projects, so keep a cache to avoid parsing the same ruleset over and over.
-        private readonly ConcurrentDictionary<RuleSetCacheKey, HashSet<string>> _cachedInputs = new ConcurrentDictionary<RuleSetCacheKey, HashSet<string>>();
+        // Keyed by file system so that a cached result is never used for a different file system.
+        private readonly ConditionalWeakTable<MSBuildFileSystemBase, ConcurrentDictionary<RuleSetCacheKey, HashSet<string>>> _cachedInputs = new ConditionalWeakTable<MSBuildFileSystemBase, ConcurrentDictionary<RuleSetCacheKey, HashSet<string>>>();
 
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
@@ -48,7 +51,11 @@ namespace Microsoft.Build.Prediction.Predictors
                 ? _emptyList
                 : ruleSetDirectoriesStr.SplitStringList();
 
+            MSBuildFileSystemBase fileSystem = predictionReporter.FileSystem;
+            ConcurrentDictionary<RuleSetCacheKey, HashSet<string>> cachedInputs = _cachedInputs.GetValue(fileSystem, static _ => new ConcurrentDictionary<RuleSetCacheKey, HashSet<string>>());
             HashSet<string> inputs = ParseRuleset(
+                fileSystem,
+                cachedInputs,
                 ruleSetPath,
                 ruleSetDirectories,
                 projectInstance.Directory,
@@ -62,6 +69,7 @@ namespace Microsoft.Build.Prediction.Predictors
 
         // Based on resolution logic from: https://github.com/Microsoft/msbuild/blob/main/src/Tasks/ResolveCodeAnalysisRuleSet.cs
         private static string GetResolvedRuleSetPath(
+            MSBuildFileSystemBase fileSystem,
             string ruleSet,
             List<string> ruleSetDirectories,
             string projectDirectory)
@@ -78,7 +86,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 if (!string.IsNullOrEmpty(projectDirectory))
                 {
                     string fullName = Path.GetFullPath(Path.Combine(projectDirectory, ruleSet));
-                    if (File.Exists(fullName))
+                    if (fileSystem.FileExists(fullName))
                     {
                         return fullName;
                     }
@@ -88,7 +96,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 foreach (string directory in ruleSetDirectories)
                 {
                     string fullPath = Path.GetFullPath(Path.Combine(directory, ruleSet));
-                    if (File.Exists(fullPath))
+                    if (fileSystem.FileExists(fullPath))
                     {
                         return fullPath;
                     }
@@ -100,7 +108,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 if (!string.IsNullOrEmpty(projectDirectory))
                 {
                     string fullPath = Path.GetFullPath(Path.Combine(projectDirectory, ruleSet));
-                    if (File.Exists(fullPath))
+                    if (fileSystem.FileExists(fullPath))
                     {
                         return fullPath;
                     }
@@ -110,7 +118,7 @@ namespace Microsoft.Build.Prediction.Predictors
             {
                 // This is a full path.
                 string fullPath = Path.GetFullPath(ruleSet);
-                if (File.Exists(fullPath))
+                if (fileSystem.FileExists(fullPath))
                 {
                     return fullPath;
                 }
@@ -136,20 +144,22 @@ namespace Microsoft.Build.Prediction.Predictors
         /// ]]>
         /// </remarks>
         private HashSet<string> ParseRuleset(
+            MSBuildFileSystemBase fileSystem,
+            ConcurrentDictionary<RuleSetCacheKey, HashSet<string>> cachedInputs,
             string ruleSetPath,
             List<string> ruleSetDirectories,
             string currentRoot,
             HashSet<string> visitedRuleSets,
             bool isInCycle)
         {
-            ruleSetPath = GetResolvedRuleSetPath(ruleSetPath, ruleSetDirectories, currentRoot);
+            ruleSetPath = GetResolvedRuleSetPath(fileSystem, ruleSetPath, ruleSetDirectories, currentRoot);
             if (string.IsNullOrWhiteSpace(ruleSetPath))
             {
                 return _emptySet;
             }
 
             RuleSetCacheKey cacheKey = new RuleSetCacheKey(ruleSetPath, ruleSetDirectories);
-            if (_cachedInputs.TryGetValue(cacheKey, out HashSet<string> cachedResults))
+            if (cachedInputs.TryGetValue(cacheKey, out HashSet<string> cachedResults))
             {
                 return cachedResults;
             }
@@ -173,6 +183,8 @@ namespace Microsoft.Build.Prediction.Predictors
                     // Passing an empty currentRoot since ruleSetPath is absolute at this point so currentRoot won't be used anyway.
                     // Passing an empty visitedRuleSets as we want to re-visit the entire cycle to gather all results from it. Passing the existing visitedRuleSets would immediate break and collect nothing.
                     return ParseRuleset(
+                        fileSystem,
+                        cachedInputs,
                         ruleSetPath,
                         ruleSetDirectories,
                         string.Empty,
@@ -183,7 +195,12 @@ namespace Microsoft.Build.Prediction.Predictors
 
             try
             {
-                XElement ruleset = XDocument.Load(ruleSetPath).Element("RuleSet");
+                XElement ruleset;
+                using (Stream ruleSetStream = fileSystem.GetFileStream(ruleSetPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    ruleset = XDocument.Load(ruleSetStream).Element("RuleSet");
+                }
+
                 if (ruleset == null)
                 {
                     // Error case. Bail out gracefully.
@@ -216,7 +233,7 @@ namespace Microsoft.Build.Prediction.Predictors
                             newVisitedRuleSets.Add(ruleSetPath);
                         }
 
-                        var innerParseResults = ParseRuleset(expandedIncludePath, ruleSetDirectories, ruleSetPathDirectory, newVisitedRuleSets, isInCycle);
+                        var innerParseResults = ParseRuleset(fileSystem, cachedInputs, expandedIncludePath, ruleSetDirectories, ruleSetPathDirectory, newVisitedRuleSets, isInCycle);
                         results.UnionWith(innerParseResults);
                     }
                 }
@@ -231,7 +248,7 @@ namespace Microsoft.Build.Prediction.Predictors
                         {
                             var expandedRuleHintPath = Environment.ExpandEnvironmentVariables(unexpandedRuleHintPath);
                             var absoluteRuleHintPath = Path.Combine(ruleSetPathDirectory, expandedRuleHintPath);
-                            if (File.Exists(absoluteRuleHintPath))
+                            if (fileSystem.FileExists(absoluteRuleHintPath))
                             {
                                 results.Add(absoluteRuleHintPath);
                             }
@@ -242,7 +259,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 // As described above, do not cache intermediate results inside a cycle.
                 if (!isInCycle)
                 {
-                    _cachedInputs.TryAdd(cacheKey, results);
+                    cachedInputs.TryAdd(cacheKey, results);
                 }
 
                 return results;
