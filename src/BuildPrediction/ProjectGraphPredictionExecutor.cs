@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -86,7 +87,7 @@ namespace Microsoft.Build.Prediction
             else
             {
                 Parallel.ForEach(
-                    projectGraph.ProjectNodes.ToArray(),
+                    CreateMostExpensiveFirstPartitioner(projectGraph.ProjectNodes),
                     new ParallelOptions() { MaxDegreeOfParallelism = _options.MaxDegreeOfParallelism },
                     projectNode => ExecuteAllPredictors(projectNode, _projectPredictors, _projectGraphPredictors, projectPredictionCollector));
             }
@@ -116,5 +117,31 @@ namespace Microsoft.Build.Prediction
                     predictionReporter);
             }
         }
+
+        /// <summary>
+        /// Orders the nodes by estimated prediction cost, most expensive first, and hands them out one at a time.
+        /// </summary>
+        /// <remarks>
+        /// Prediction cost varies widely between projects, and graph order says nothing about it. When an expensive
+        /// project happens to start late, it finishes long after the others while the remaining threads sit idle.
+        /// Starting the expensive projects first and then filling in with the cheap ones keeps all threads busy until the end.
+        /// The partitioner doesn't buffer so threads don't claim chunks of nodes they then process serially.
+        /// </remarks>
+        private static Partitioner<ProjectGraphNode> CreateMostExpensiveFirstPartitioner(IReadOnlyCollection<ProjectGraphNode> projectNodes)
+        {
+            // OrderByDescending is a stable sort, so ties keep graph order.
+            ProjectGraphNode[] orderedNodes = projectNodes.OrderByDescending(EstimatePredictionCost).ToArray();
+            return Partitioner.Create(orderedNodes, EnumerablePartitionerOptions.NoBuffering);
+        }
+
+        /// <summary>
+        /// Cheaply estimates the relative cost of predicting a node.
+        /// </summary>
+        /// <remarks>
+        /// Project predictors mostly scale with the number of items. Graph predictors walk the project references, often
+        /// transitively, so a reference is weighted higher than an item.
+        /// </remarks>
+        private static long EstimatePredictionCost(ProjectGraphNode projectGraphNode)
+            => projectGraphNode.ProjectInstance.Items.Count + (10L * projectGraphNode.ProjectReferences.Count);
     }
 }
