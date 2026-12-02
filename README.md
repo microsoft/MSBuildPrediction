@@ -80,7 +80,7 @@ var options = new ProjectPredictionOptions { FileSystem = myFileSystem };
 var predictionExecutor = new ProjectGraphPredictionExecutor(ProjectPredictors.AllProjectGraphPredictors, ProjectPredictors.AllProjectPredictors, options);
 ```
 
-Custom predictors should use `ProjectPredictionReporter.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option.
+Custom predictors should use `ProjectPredictionReporter.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option. MSBuild evaluates conditions with `ProjectInstance.EvaluateCondition` against the physical file system, so when predictors evaluate a target or task condition, the paths its `Exists()` functions check are also checked through this file system (whether or not the condition reaches them). Other file access during MSBuild expansion, such as property functions that read files, isn't reported.
 
 ## Design
 See [Design](documentation/design.md).

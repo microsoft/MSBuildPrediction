@@ -82,5 +82,19 @@ namespace Microsoft.Build.Prediction.Tests
 
             Assert.Equal(expectedResult, itemInstance.GetTargetPath());
         }
+
+        [Theory]
+        [InlineData("Exists('a.txt')", "a.txt")]
+        [InlineData("!exists( '$(Dir)\\a.txt' ) and '$(X)' == ''", "$(Dir)\\a.txt")]
+        [InlineData("Exists($(Dir))", "$(Dir)")]
+        [InlineData("EXISTS(a.txt) or Exists('b')", "a.txt|b")]
+        [InlineData("Exists('$([MSBuild]::NormalizePath($(Dir), 'a'))\\c')", "$([MSBuild]::NormalizePath($(Dir), 'a'))\\c")]
+        [InlineData("'@(Item->Exists())' != '' and $([System.IO.File]::Exists('x')) and '$(FileExists)' == ''", "")]
+        public void GetExistsArguments(string condition, string expectedArguments)
+        {
+            Assert.Equal(
+                expectedArguments.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries),
+                MsBuildHelpers.GetExistsArguments(condition).ToArray());
+        }
     }
 }

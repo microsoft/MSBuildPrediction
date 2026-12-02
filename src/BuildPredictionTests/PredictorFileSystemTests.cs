@@ -9,6 +9,7 @@ using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
 using Microsoft.Build.Graph;
 using Microsoft.Build.Prediction.Predictors;
+using Microsoft.Build.Prediction.Predictors.CopyTask;
 using Xunit;
 
 namespace Microsoft.Build.Prediction.Tests
@@ -273,6 +274,38 @@ namespace Microsoft.Build.Prediction.Tests
                     new[] { new PredictedItem(@"src\addins", nameof(StyleCopPredictor)) },
                     null,
                     null);
+        }
+
+        [Fact]
+        public void CopyTaskPredictorReportsConditionExistsChecksToFileSystem()
+        {
+            // MSBuild evaluates target and task conditions against the disk, where none of these paths exist.
+            ProjectRootElement projectRootElement = ProjectRootElement.Create(Path.Combine(_rootDir, @"src\project.csproj"));
+            projectRootElement.DefaultTargets = "Build";
+            projectRootElement.AddProperty("MarkerDir", "markers");
+            ProjectTargetElement build = projectRootElement.AddTarget("Build");
+            build.Condition = "!Exists('build.marker')";
+            build.DependsOnTargets = "Prepare";
+            ProjectTaskElement copy = build.AddTask("Copy");
+            copy.SetParameter("SourceFiles", "a.txt");
+            copy.SetParameter("DestinationFolder", "out");
+            copy.Condition = "!Exists('out\\a.txt')";
+            projectRootElement.AddTarget("Prepare").Condition = "Exists($(MarkerDir))";
+            ProjectInstance projectInstance = TestHelpers.CreateProjectInstanceFromRootElement(projectRootElement);
+
+            var fileSystem = new VirtualFileSystem();
+            new CopyTaskPredictor()
+                .GetProjectPredictions(projectInstance, fileSystem)
+                .AssertPredictions(
+                    _rootDir,
+                    new[] { new PredictedItem(@"src\a.txt", nameof(CopyTaskPredictor)) },
+                    null,
+                    null,
+                    new[] { new PredictedItem(@"src\out", nameof(CopyTaskPredictor)) });
+
+            Assert.Equal(
+                new[] { @"src\build.marker", @"src\markers", @"src\out\a.txt" }.Select(p => Path.Combine(_rootDir, p)),
+                fileSystem.FileOrDirectoryExistsChecks.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase));
         }
 
         [Fact]

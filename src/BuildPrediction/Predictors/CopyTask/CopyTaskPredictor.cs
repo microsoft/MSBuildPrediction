@@ -37,12 +37,12 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
             // Start with the default targets, initial targets and all of their parent targets, the closure of its dependencies.
             foreach (string target in projectInstance.DefaultTargets)
             {
-                projectInstance.AddToActiveTargets(target, activeTargets);
+                projectInstance.AddToActiveTargets(target, activeTargets, predictionReporter.FileSystem);
             }
 
             foreach (string target in projectInstance.InitialTargets)
             {
-                projectInstance.AddToActiveTargets(target, activeTargets);
+                projectInstance.AddToActiveTargets(target, activeTargets, predictionReporter.FileSystem);
             }
 
             // Aside from InitialTargets and DefaultTargets, for completeness of inputs/outputs detection,
@@ -51,10 +51,10 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
             foreach (ProjectTargetInstance target in projectInstance.Targets.Values
                 .Where(t => string.Equals(t.Location.File, projectInstance.ProjectFileLocation.File, PathComparer.Comparison)))
             {
-                projectInstance.AddToActiveTargets(target.Name, activeTargets);
+                projectInstance.AddToActiveTargets(target.Name, activeTargets, predictionReporter.FileSystem);
             }
 
-            projectInstance.AddBeforeAndAfterTargets(activeTargets);
+            projectInstance.AddBeforeAndAfterTargets(activeTargets, predictionReporter.FileSystem);
 
             // Then parse copy tasks for these targets.
             foreach (KeyValuePair<string, ProjectTargetInstance> target in activeTargets)
@@ -76,11 +76,11 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                 .Where(task => string.Equals(task.Name, CopyTaskName, StringComparison.Ordinal))
                 .ToList();
 
-            if (tasks.Any() && projectInstance.EvaluateConditionCarefully(target.Condition))
+            if (tasks.Any() && projectInstance.EvaluateConditionCarefully(target.Condition, predictionReporter.FileSystem))
             {
                 foreach (ProjectTaskInstance task in tasks)
                 {
-                    if (projectInstance.EvaluateConditionCarefully(task.Condition))
+                    if (projectInstance.EvaluateConditionCarefully(task.Condition, predictionReporter.FileSystem))
                     {
                         bool hasSourceFiles = task.Parameters.TryGetValue(CopyTaskSourceFiles, out string sourceFiles) && !string.IsNullOrEmpty(sourceFiles);
                         bool hasSourceFolders = task.Parameters.TryGetValue(CopyTaskSourceFolders, out string sourceFolders) && !string.IsNullOrEmpty(sourceFolders);
