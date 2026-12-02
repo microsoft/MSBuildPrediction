@@ -1,7 +1,8 @@
-﻿// Copyright (c) Microsoft. All rights reserved.
+// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -27,6 +28,13 @@ namespace Microsoft.Build.Prediction
         private static readonly char[] IncludeDelimiters = { ';', '\n', '\r', '\t' };
 
         private static readonly string RelativeSpecifier = "." + Path.DirectorySeparatorChar;
+
+        /// <summary>
+        /// Characters which may cause <see cref="ProjectInstance.ExpandString(string)"/> to change a value: properties, items and escapes.
+        /// </summary>
+        private static readonly char[] ExpandableCharacters = { '$', '@', '%' };
+
+        private static readonly ConcurrentDictionary<string, string[]> LiteralTargetListCache = new ConcurrentDictionary<string, string[]>(StringComparer.Ordinal);
 
         /// <summary>
         /// Splits a given file list based on delimiters into a size-optimized list.
@@ -68,36 +76,25 @@ namespace Microsoft.Build.Prediction
         }
 
         /// <summary>
-        /// Evaluates a given value in a project's context.
-        /// </summary>
-        /// <param name="projectInstance">The MSBuild Project instance to use for the evaluation context.</param>
-        /// <param name="unevaluatedValue">Unevaluated value.</param>
-        /// <returns>List of evaluated values.</returns>
-        public static IEnumerable<string> EvaluateValue(this ProjectInstance projectInstance, string unevaluatedValue)
-        {
-            if (string.IsNullOrWhiteSpace(unevaluatedValue))
-            {
-                return Enumerable.Empty<string>();
-            }
-
-            string evaluated = projectInstance.ExpandString(unevaluatedValue);
-            return SplitStringListEnumerable(evaluated);
-        }
-
-        /// <summary>
         /// Given a target name, gets set of targets that are to be executed,
         /// for the provided target name and all targets that those depend on.
         /// </summary>
         /// <param name="projectInstance">An MSBuild Project instance to use for context.</param>
         /// <param name="evaluatedTargetName">Evaluated target name that we should analyze.</param>
         /// <param name="activeTargets">Collection into which targets should be added.</param>
+        /// <param name="inactiveTargets">
+        /// Optional set of targets known to never become active because they do not exist or their condition is false.
+        /// It is used to avoid re-evaluating those targets and is updated with newly found ones.
+        /// </param>
         public static bool AddToActiveTargets(
             this ProjectInstance projectInstance,
             string evaluatedTargetName,
-            Dictionary<string, ProjectTargetInstance> activeTargets)
+            Dictionary<string, ProjectTargetInstance> activeTargets,
+            HashSet<string> inactiveTargets = null)
         {
             // Avoid circular dependencies
-            if (activeTargets.ContainsKey(evaluatedTargetName))
+            if (activeTargets.ContainsKey(evaluatedTargetName)
+                || (inactiveTargets != null && inactiveTargets.Contains(evaluatedTargetName)))
             {
                 return false;
             }
@@ -109,15 +106,16 @@ namespace Microsoft.Build.Prediction
                 activeTargets.Add(evaluatedTargetName, target);
 
                 // Parse all parent targets that current target depends on.
-                var dependsOnTargets = projectInstance.EvaluateValue(target.DependsOnTargets);
+                string[] dependsOnTargets = EvaluateTargetList(projectInstance, target.DependsOnTargets);
                 foreach (string dependsOnTarget in dependsOnTargets)
                 {
-                    AddToActiveTargets(projectInstance, dependsOnTarget, activeTargets);
+                    AddToActiveTargets(projectInstance, dependsOnTarget, activeTargets, inactiveTargets);
                 }
 
                 return true;
             }
 
+            inactiveTargets?.Add(evaluatedTargetName);
             return false;
         }
 
@@ -132,29 +130,47 @@ namespace Microsoft.Build.Prediction
         /// </param>
         public static void AddBeforeAndAfterTargets(this ProjectInstance projectInstance, Dictionary<string, ProjectTargetInstance> activeTargets)
         {
+            // Projects typically have 1000+ targets, so expand the BeforeTargets/AfterTargets of each target only once
+            // rather than on every pass below. Targets which hook nothing can never be added by a pass, so skip them.
+            var hookingTargets = new List<KeyValuePair<string, string[]>>();
+            foreach (KeyValuePair<string, ProjectTargetInstance> pair in projectInstance.Targets)
+            {
+                if (activeTargets.ContainsKey(pair.Key))
+                {
+                    continue;
+                }
+
+                string[] hookedTargets = GetHookedTargets(projectInstance, pair.Value);
+                if (hookedTargets.Length > 0)
+                {
+                    hookingTargets.Add(new KeyValuePair<string, string[]>(pair.Key, hookedTargets));
+                }
+            }
+
+            var inactiveTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var newTargetsToConsider = true;
             while (newTargetsToConsider)
             {
                 newTargetsToConsider = false;
 
-                foreach (KeyValuePair<string, ProjectTargetInstance> pair in projectInstance.Targets)
+                foreach (KeyValuePair<string, string[]> hookingTarget in hookingTargets)
                 {
-                    string targetName = pair.Key;
-                    ProjectTargetInstance targetInstance = pair.Value;
+                    string targetName = hookingTarget.Key;
 
                     // If the target is not already in our list of active targets ...
-                    if (!activeTargets.ContainsKey(targetName))
+                    if (activeTargets.ContainsKey(targetName) || inactiveTargets.Contains(targetName))
                     {
-                        IEnumerable<string> hookedTargets = projectInstance.EvaluateValue(targetInstance.AfterTargets)
-                            .Concat(projectInstance.EvaluateValue(targetInstance.BeforeTargets));
-                        foreach (string hookedTarget in hookedTargets)
+                        continue;
+                    }
+
+                    foreach (string hookedTarget in hookingTarget.Value)
+                    {
+                        // ... and it hooks a running target with BeforeTargets/AfterTargets ...
+                        if (activeTargets.ContainsKey(hookedTarget))
                         {
-                            // ... and it hooks a running target with BeforeTargets/AfterTargets ...
-                            if (activeTargets.ContainsKey(hookedTarget))
-                            {
-                                // ... then add it to the list of running targets ...
-                                newTargetsToConsider |= projectInstance.AddToActiveTargets(targetName, activeTargets);
-                            }
+                            // ... then add it to the list of running targets ...
+                            newTargetsToConsider |= projectInstance.AddToActiveTargets(targetName, activeTargets, inactiveTargets);
+                            break;
                         }
                     }
                 }
@@ -292,6 +308,43 @@ namespace Microsoft.Build.Prediction
 
             // The item is not under the project dir. Return the filename only.
             return Path.GetFileName(evaluatedInclude);
+        }
+
+        private static string[] GetHookedTargets(ProjectInstance projectInstance, ProjectTargetInstance target)
+        {
+            string[] afterTargets = EvaluateTargetList(projectInstance, target.AfterTargets);
+            string[] beforeTargets = EvaluateTargetList(projectInstance, target.BeforeTargets);
+            if (beforeTargets.Length == 0)
+            {
+                return afterTargets;
+            }
+
+            if (afterTargets.Length == 0)
+            {
+                return beforeTargets;
+            }
+
+            var hookedTargets = new string[afterTargets.Length + beforeTargets.Length];
+            afterTargets.CopyTo(hookedTargets, 0);
+            beforeTargets.CopyTo(hookedTargets, afterTargets.Length);
+            return hookedTargets;
+        }
+
+        private static string[] EvaluateTargetList(ProjectInstance projectInstance, string unevaluatedValue)
+        {
+            if (string.IsNullOrWhiteSpace(unevaluatedValue))
+            {
+                return Array.Empty<string>();
+            }
+
+            // Values without properties, items or escaped characters expand to themselves. These come from shared
+            // targets files, so the split result can be shared across projects too.
+            if (unevaluatedValue.IndexOfAny(ExpandableCharacters) == -1)
+            {
+                return LiteralTargetListCache.GetOrAdd(unevaluatedValue, value => SplitStringListEnumerable(value).ToArray());
+            }
+
+            return SplitStringListEnumerable(projectInstance.ExpandString(unevaluatedValue)).ToArray();
         }
     }
 }

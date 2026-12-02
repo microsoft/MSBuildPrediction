@@ -104,6 +104,31 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
         }
 
         /// <summary>
+        /// Hooks are followed across multiple levels regardless of declaration order, including hooks on targets named by
+        /// properties and the DependsOnTargets of hooking targets, while hooks whose condition is false (and anything
+        /// hooked onto them) are excluded.
+        /// </summary>
+        [Fact]
+        public void TestCopyInputsChainedConditionalHooks()
+        {
+            PredictedItem[] expectedInputFiles =
+            {
+                _copy1Dll,
+            };
+
+            PredictedItem[] expectedOutputDirectories =
+            {
+                new PredictedItem(@"target\Debug\x64\folder1", nameof(CopyTaskPredictor)),
+                new PredictedItem(@"target\Debug\x64\folder2", nameof(CopyTaskPredictor)),
+                new PredictedItem(@"target\Debug\x64\folder3", nameof(CopyTaskPredictor)),
+                new PredictedItem(@"target\Debug\x64\folder4", nameof(CopyTaskPredictor)),
+            };
+
+            var predictor = new CopyTaskPredictor();
+            ParseAndVerifyProject("CopyHooksWithConditions.csproj", predictor, expectedInputFiles, null, null, expectedOutputDirectories);
+        }
+
+        /// <summary>
         /// Tests the copy batched items with this file macros.
         /// Scenario: Copy tasks are allowed to declare inputs with MSBuild batching. To capture more dependency
         /// closure to get a more complete DGG, parsing these batched inputs is recommended. In the absence of such
