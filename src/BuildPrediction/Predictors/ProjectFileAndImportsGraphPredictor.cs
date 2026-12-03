@@ -22,7 +22,7 @@ namespace Microsoft.Build.Prediction.Predictors
 
             var seenGraphNodes = new HashSet<ProjectGraphNode>(projectGraphNode.ProjectReferences);
             var graphNodesToProcess = new Queue<ProjectGraphNode>(projectGraphNode.ProjectReferences);
-            var seenInputPaths = new HashSet<string>(StringComparer.Ordinal);
+            var seenInputPaths = new HashSet<string>(PathComparer.Instance);
             while (graphNodesToProcess.Count > 0)
             {
                 ProjectGraphNode currentNode = graphNodesToProcess.Dequeue();
