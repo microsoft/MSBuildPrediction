@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="Build" />
+
+  <!-- Declared before the target it hooks, which only becomes active through another hook. -->
+  <Target Name="HooksLateTarget" AfterTargets="LateTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder1" />
+  </Target>
+
+  <!-- Hooks a target named by a property, and pulls in its DependsOnTargets. -->
+  <Target Name="PropertyHookTarget" AfterTargets="$(HookedTarget)" DependsOnTargets="HookDependencyTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder2" />
+  </Target>
+  <Target Name="HookDependencyTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder3" />
+  </Target>
+  <Target Name="LateTarget" BeforeTargets="Foo;PropertyHookTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder4" />
+  </Target>
+
+  <!-- A hook whose condition is false does not run, and neither do the targets hooked onto it. -->
+  <Target Name="DisabledHookTarget" BeforeTargets="Build" Condition="'$(EnableDisabledHook)' == 'true'" DependsOnTargets="DisabledDependencyTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder5" />
+  </Target>
+  <Target Name="DisabledDependencyTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder6" />
+  </Target>
+  <Target Name="HooksDisabledTarget" AfterTargets="DisabledHookTarget">
+    <Copy SourceFiles="@(FilesToCopy)" DestinationFolder="target\$(Configuration)\$(Platform)\folder7" />
+  </Target>
+</Project>
