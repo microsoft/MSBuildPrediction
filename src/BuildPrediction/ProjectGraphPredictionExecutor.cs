@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -129,8 +130,18 @@ namespace Microsoft.Build.Prediction
         /// </remarks>
         private static Partitioner<ProjectGraphNode> CreateMostExpensiveFirstPartitioner(IReadOnlyCollection<ProjectGraphNode> projectNodes)
         {
-            // OrderByDescending is a stable sort, so ties keep graph order.
-            ProjectGraphNode[] orderedNodes = projectNodes.OrderByDescending(EstimatePredictionCost).ToArray();
+            var orderedNodes = new ProjectGraphNode[projectNodes.Count];
+            var negatedCosts = new long[orderedNodes.Length];
+            int i = 0;
+            foreach (ProjectGraphNode projectNode in projectNodes)
+            {
+                orderedNodes[i] = projectNode;
+                negatedCosts[i] = -EstimatePredictionCost(projectNode);
+                i++;
+            }
+
+            // Sorting by the negated cost puts the most expensive nodes first.
+            Array.Sort(negatedCosts, orderedNodes);
             return Partitioner.Create(orderedNodes, EnumerablePartitionerOptions.NoBuffering);
         }
 
