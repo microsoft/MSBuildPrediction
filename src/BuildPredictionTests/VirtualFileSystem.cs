@@ -20,6 +20,9 @@ namespace Microsoft.Build.Prediction.Tests
 
         private readonly HashSet<string> _directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Gets the paths passed to <see cref="FileOrDirectoryExists"/>, normalized.</summary>
+        public List<string> FileOrDirectoryExistsChecks { get; } = new List<string>();
+
         public VirtualFileSystem AddFile(string path, string content = "")
         {
             path = Normalize(path);
@@ -38,7 +41,11 @@ namespace Microsoft.Build.Prediction.Tests
 
         public override bool DirectoryExists(string path) => _directories.Contains(Normalize(path));
 
-        public override bool FileOrDirectoryExists(string path) => FileExists(path) || DirectoryExists(path);
+        public override bool FileOrDirectoryExists(string path)
+        {
+            FileOrDirectoryExistsChecks.Add(Normalize(path));
+            return FileExists(path) || DirectoryExists(path);
+        }
 
         public override IEnumerable<string> EnumerateFiles(string path, string searchPattern = "*", SearchOption searchOption = SearchOption.TopDirectoryOnly)
             => Enumerate(_files.Keys, path, searchPattern, searchOption);

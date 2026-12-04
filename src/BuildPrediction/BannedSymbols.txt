@@ -16,3 +16,4 @@ M:System.Xml.XmlDocument.Load(System.String);Use ProjectPredictionContext.FileSy
 M:System.Xml.XmlReader.Create(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
 M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
 M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings,System.Xml.XmlParserContext);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:Microsoft.Build.Execution.ProjectInstance.EvaluateCondition(System.String);Use MsBuildHelpers.EvaluateConditionCarefully so the condition's Exists() checks go through ProjectPredictionContext.FileSystem

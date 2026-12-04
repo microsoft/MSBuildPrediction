@@ -9,6 +9,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Microsoft.Build.Exceptions;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 using Microsoft.Build.Prediction.Predictors;
 
 namespace Microsoft.Build.Prediction
@@ -82,6 +83,7 @@ namespace Microsoft.Build.Prediction
         /// <param name="projectInstance">An MSBuild Project instance to use for context.</param>
         /// <param name="evaluatedTargetName">Evaluated target name that we should analyze.</param>
         /// <param name="activeTargets">Collection into which targets should be added.</param>
+        /// <param name="fileSystem">The file system that target conditions' Exists() checks are reported to.</param>
         /// <param name="inactiveTargets">
         /// Optional set of targets known to never become active because they do not exist or their condition is false.
         /// It is used to avoid re-evaluating those targets and is updated with newly found ones.
@@ -90,6 +92,7 @@ namespace Microsoft.Build.Prediction
             this ProjectInstance projectInstance,
             string evaluatedTargetName,
             Dictionary<string, ProjectTargetInstance> activeTargets,
+            MSBuildFileSystemBase fileSystem,
             HashSet<string> inactiveTargets = null)
         {
             // Avoid circular dependencies
@@ -101,7 +104,7 @@ namespace Microsoft.Build.Prediction
 
             // The Project or its includes might not actually include the target name.
             if (projectInstance.Targets.TryGetValue(evaluatedTargetName, out ProjectTargetInstance target)
-                && projectInstance.EvaluateConditionCarefully(target.Condition))
+                && projectInstance.EvaluateConditionCarefully(target.Condition, fileSystem))
             {
                 activeTargets.Add(evaluatedTargetName, target);
 
@@ -109,7 +112,7 @@ namespace Microsoft.Build.Prediction
                 string[] dependsOnTargets = EvaluateTargetList(projectInstance, target.DependsOnTargets);
                 foreach (string dependsOnTarget in dependsOnTargets)
                 {
-                    AddToActiveTargets(projectInstance, dependsOnTarget, activeTargets, inactiveTargets);
+                    AddToActiveTargets(projectInstance, dependsOnTarget, activeTargets, fileSystem, inactiveTargets);
                 }
 
                 return true;
@@ -128,7 +131,8 @@ namespace Microsoft.Build.Prediction
         /// Set of active targets. Will be modified in place to add targets that reference this
         /// graph with BeforeTarget or AfterTarget.
         /// </param>
-        public static void AddBeforeAndAfterTargets(this ProjectInstance projectInstance, Dictionary<string, ProjectTargetInstance> activeTargets)
+        /// <param name="fileSystem">The file system that target conditions' Exists() checks are reported to.</param>
+        public static void AddBeforeAndAfterTargets(this ProjectInstance projectInstance, Dictionary<string, ProjectTargetInstance> activeTargets, MSBuildFileSystemBase fileSystem)
         {
             // Projects typically have 1000+ targets, so expand the BeforeTargets/AfterTargets of each target only once
             // rather than on every pass below. Targets which hook nothing can never be added by a pass, so skip them.
@@ -169,7 +173,7 @@ namespace Microsoft.Build.Prediction
                         if (activeTargets.ContainsKey(hookedTarget))
                         {
                             // ... then add it to the list of running targets ...
-                            newTargetsToConsider |= projectInstance.AddToActiveTargets(targetName, activeTargets, inactiveTargets);
+                            newTargetsToConsider |= projectInstance.AddToActiveTargets(targetName, activeTargets, fileSystem, inactiveTargets);
                             break;
                         }
                     }
@@ -182,6 +186,9 @@ namespace Microsoft.Build.Prediction
         /// avoiding processing where the condition contains constructs that are
         /// difficult to evaluate statically.
         /// </summary>
+        /// <param name="projectInstance">An MSBuild Project instance to use for context.</param>
+        /// <param name="condition">The condition.</param>
+        /// <param name="fileSystem">The file system that the condition's Exists() checks are reported to.</param>
         /// <returns>
         /// If condition true or false. If any MSBuild project exception is thrown during evaluation,
         /// result will be false.
@@ -192,7 +199,7 @@ namespace Microsoft.Build.Prediction
         /// leave the Project in a bad state, e.g. an empty Targets collection,
         /// which will affect downstream code that tries to evaluate targets.
         /// </exception>
-        public static bool EvaluateConditionCarefully(this ProjectInstance projectInstance, string condition)
+        public static bool EvaluateConditionCarefully(this ProjectInstance projectInstance, string condition, MSBuildFileSystemBase fileSystem)
         {
             // To avoid extra work, return true (default) if condition is empty.
             if (string.IsNullOrWhiteSpace(condition))
@@ -219,9 +226,14 @@ namespace Microsoft.Build.Prediction
                 return false;
             }
 
+            // ProjectInstance.EvaluateCondition() checks Exists() with MSBuild's own file system rather than the host's.
+            ReportExistsChecks(projectInstance, condition, fileSystem);
+
             try
             {
+#pragma warning disable RS0030 // Banned APIs. Its Exists() checks were reported above.
                 return projectInstance.EvaluateCondition(condition);
+#pragma warning restore RS0030
             }
             catch (InvalidProjectFileException)
             {
@@ -310,6 +322,85 @@ namespace Microsoft.Build.Prediction
             return Path.GetFileName(evaluatedInclude);
         }
 
+        /// <summary>
+        /// Checks the paths a condition's Exists() functions test through <paramref name="fileSystem"/>, so a host file system
+        /// observes them. This doesn't change the result. Every Exists() is checked, even one that a short-circuited
+        /// And/Or wouldn't evaluate.
+        /// </summary>
+        internal static void ReportExistsChecks(ProjectInstance projectInstance, string condition, MSBuildFileSystemBase fileSystem)
+        {
+            // Without a host file system there's nobody to report to.
+            if (fileSystem is DefaultFileSystem || condition.IndexOf("exists", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return;
+            }
+
+            foreach (string argument in GetExistsArguments(condition))
+            {
+                try
+                {
+                    // Like Exists(): an empty path doesn't exist, and a relative one is relative to the project.
+                    string path = projectInstance.ExpandString(argument).Trim();
+                    if (path.Length > 0 && path.IndexOf(';') < 0)
+                    {
+                        fileSystem.FileOrDirectoryExists(Path.Combine(projectInstance.Directory, path));
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidProjectFileException || ex is ArgumentException || ex is NotSupportedException || ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // Exists() is false for a path it can't check; the condition itself reports expansion errors.
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the unexpanded arguments of the Exists() functions in a condition, without quotes. Item functions
+        /// (@(Items->Exists())) and property functions ($([System.IO.File]::Exists(...))) aren't Exists() functions.
+        /// </summary>
+        internal static IEnumerable<string> GetExistsArguments(string condition)
+        {
+            const string FunctionName = "exists";
+            int index = 0;
+            while ((index = condition.IndexOf(FunctionName, index, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                int start = index;
+                index += FunctionName.Length;
+                char previous = start > 0 ? condition[start - 1] : ' ';
+                if (char.IsLetterOrDigit(previous) || previous == '_' || previous == '>' || previous == ':' || previous == '.')
+                {
+                    continue;
+                }
+
+                int position = SkipWhitespace(condition, index);
+                if (position >= condition.Length || condition[position] != '(')
+                {
+                    continue;
+                }
+
+                position = SkipWhitespace(condition, position + 1);
+                if (position >= condition.Length)
+                {
+                    yield break;
+                }
+
+                string argument;
+                if (condition[position] == '\'')
+                {
+                    int end = FindEndOfArgument(condition, position + 1, '\'');
+                    argument = condition.Substring(position + 1, end - position - 1);
+                    index = end;
+                }
+                else
+                {
+                    int end = FindEndOfArgument(condition, position, ')');
+                    argument = condition.Substring(position, end - position).Trim();
+                    index = end;
+                }
+
+                yield return argument;
+            }
+        }
+
         private static string[] GetHookedTargets(ProjectInstance projectInstance, ProjectTargetInstance target)
         {
             string[] afterTargets = EvaluateTargetList(projectInstance, target.AfterTargets);
@@ -345,6 +436,40 @@ namespace Microsoft.Build.Prediction
             }
 
             return SplitStringListEnumerable(projectInstance.ExpandString(unevaluatedValue)).ToArray();
+        }
+
+        private static int SkipWhitespace(string text, int index)
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index]))
+            {
+                index++;
+            }
+
+            return index;
+        }
+
+        // Finds the terminator of an argument outside any $(...), @(...) or %(...) it contains, or the end of the text.
+        private static int FindEndOfArgument(string text, int index, char terminator)
+        {
+            int depth = 0;
+            for (; index < text.Length; index++)
+            {
+                char c = text[index];
+                if (c == '(' && (depth > 0 || (index > 0 && (text[index - 1] == '$' || text[index - 1] == '@' || text[index - 1] == '%'))))
+                {
+                    depth++;
+                }
+                else if (c == ')' && depth > 0)
+                {
+                    depth--;
+                }
+                else if (c == terminator && depth == 0)
+                {
+                    break;
+                }
+            }
+
+            return index;
         }
     }
 }
