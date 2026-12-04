@@ -72,6 +72,16 @@ Parallel.ForEach(
     project => predictionExecutor.PredictInputsAndOutputs(project, predictionCollector));
 ```
 
+### File system access
+Predictors check for, enumerate, and read files. By default they use the physical file system. To observe or virtualize that access, for example to record every file a prediction depended on, pass an `MSBuildFileSystemBase` in `ProjectPredictionOptions.FileSystem`. It can be the same instance passed to `EvaluationContext.Create`. It must be thread-safe, since predictors run in parallel.
+
+```cs
+var options = new ProjectPredictionOptions { FileSystem = myFileSystem };
+var predictionExecutor = new ProjectGraphPredictionExecutor(ProjectPredictors.AllProjectGraphPredictors, ProjectPredictors.AllProjectPredictors, options);
+```
+
+Custom predictors should use `ProjectPredictionContext.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option.
+
 ## Design
 See [Design](documentation/design.md).
 

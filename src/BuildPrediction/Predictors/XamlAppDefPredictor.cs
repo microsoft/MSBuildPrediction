@@ -17,13 +17,13 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             string outDir = projectInstance.GetPropertyValue(OutDirPropertyName);
 
             foreach (ProjectItemInstance item in projectInstance.GetItems(XamlAppDefItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
 
                 // The GetCopyToOutputDirectoryXamlAppDefs target mimics GetCopyToOutputDirectoryItems for XamlAppDef items.
                 if (!string.IsNullOrEmpty(outDir) && item.ShouldCopyToOutputDirectory())
@@ -31,7 +31,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     string targetPath = item.GetTargetPath();
                     if (!string.IsNullOrEmpty(targetPath))
                     {
-                        predictionReporter.ReportOutputFile(Path.Combine(outDir, targetPath));
+                        predictionContext.ReportOutputFile(Path.Combine(outDir, targetPath));
                     }
                 }
             }

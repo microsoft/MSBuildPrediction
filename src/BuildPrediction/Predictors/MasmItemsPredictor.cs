@@ -62,7 +62,7 @@ namespace Microsoft.Build.Prediction.Predictors
         private static readonly char[] _includePathsSeparator = { ';' };
 
         /// <inheritdoc />
-        public void PredictInputsAndOutputs(ProjectInstance project, ProjectPredictionReporter reporter)
+        public void PredictInputsAndOutputs(ProjectInstance project, ProjectPredictionContext predictionContext)
         {
             // This is based on $(VCTargetsPath)\BuildCustomizations\masm.targets, if the before targets
             // property isn't set then the masm.targets haven't been imported, and no @(MASM) items will
@@ -86,17 +86,17 @@ namespace Microsoft.Build.Prediction.Predictors
                     continue;
                 }
 
-                ReportInputs(reporter, masmItem, reportedIncludes);
-                ReportOutputs(reporter, masmItem);
+                ReportInputs(predictionContext, masmItem, reportedIncludes);
+                ReportOutputs(predictionContext, masmItem);
             }
         }
 
         private bool IsExcludedFromBuild(ProjectItemInstance masmItem) =>
             masmItem.GetMetadataValue(ExcludedFromBuildMetadata).Equals(bool.TrueString, StringComparison.OrdinalIgnoreCase);
 
-        private void ReportInputs(ProjectPredictionReporter reporter, ProjectItemInstance masmItem, HashSet<string> reportedIncludes)
+        private void ReportInputs(ProjectPredictionContext predictionContext, ProjectItemInstance masmItem, HashSet<string> reportedIncludes)
         {
-            reporter.ReportInputFile(masmItem.EvaluatedInclude);
+            predictionContext.ReportInputFile(masmItem.EvaluatedInclude);
 
             string[] includePaths = masmItem.GetMetadataValue(IncludePathsMetadata)
                 .Split(_includePathsSeparator, StringSplitOptions.RemoveEmptyEntries);
@@ -107,25 +107,25 @@ namespace Microsoft.Build.Prediction.Predictors
                 string trimmedPath = includePath.Trim();
                 if (!string.IsNullOrEmpty(trimmedPath) && reportedIncludes.Add(trimmedPath))
                 {
-                    reporter.ReportInputDirectory(trimmedPath);
+                    predictionContext.ReportInputDirectory(trimmedPath);
                 }
             }
         }
 
-        private void ReportOutputs(ProjectPredictionReporter reporter, ProjectItemInstance masmItem)
+        private void ReportOutputs(ProjectPredictionContext predictionContext, ProjectItemInstance masmItem)
         {
-            reporter.ReportOutputFile(masmItem.GetMetadataValue(ObjectFileNameMetadata));
+            predictionContext.ReportOutputFile(masmItem.GetMetadataValue(ObjectFileNameMetadata));
 
             string assembledCodeListingFile = masmItem.GetMetadataValue(AssembledCodeListingFileMetadata);
             if (!string.IsNullOrWhiteSpace(assembledCodeListingFile))
             {
-                reporter.ReportOutputFile(assembledCodeListingFile);
+                predictionContext.ReportOutputFile(assembledCodeListingFile);
             }
 
             string browseFile = masmItem.GetMetadataValue(BrowseFileMetadata);
             if (!string.IsNullOrWhiteSpace(browseFile))
             {
-                reporter.ReportOutputFile(browseFile);
+                predictionContext.ReportOutputFile(browseFile);
             }
         }
     }

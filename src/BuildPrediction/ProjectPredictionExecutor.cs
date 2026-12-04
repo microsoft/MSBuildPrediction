@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 
 namespace Microsoft.Build.Prediction
 {
@@ -68,21 +69,22 @@ namespace Microsoft.Build.Prediction
             projectInstance.ThrowIfNull(nameof(projectInstance));
             projectPredictionCollector.ThrowIfNull(nameof(projectPredictionCollector));
 
-            ExecuteProjectPredictors(projectInstance, _projectPredictors, projectPredictionCollector, _options.MaxDegreeOfParallelism);
+            ExecuteProjectPredictors(projectInstance, _projectPredictors, projectPredictionCollector, _options.MaxDegreeOfParallelism, _options.FileSystem ?? DefaultFileSystem.Instance);
         }
 
         internal static void ExecuteProjectPredictors(
             ProjectInstance projectInstance,
             ValueAndTypeName<IProjectPredictor>[] projectPredictors,
             IProjectPredictionCollector projectPredictionCollector,
-            int maxDegreeOfParallelism)
+            int maxDegreeOfParallelism,
+            MSBuildFileSystemBase fileSystem)
         {
             // Special-case single-threaded prediction to avoid the overhead of Parallel.For in favor of a simple loop.
             if (maxDegreeOfParallelism == 1)
             {
                 for (var i = 0; i < projectPredictors.Length; i++)
                 {
-                    ExecuteSingleProjectPredictor(projectInstance, projectPredictors[i], projectPredictionCollector);
+                    ExecuteSingleProjectPredictor(projectInstance, projectPredictors[i], projectPredictionCollector, fileSystem);
                 }
             }
             else
@@ -91,23 +93,25 @@ namespace Microsoft.Build.Prediction
                     0,
                     projectPredictors.Length,
                     new ParallelOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism },
-                    i => ExecuteSingleProjectPredictor(projectInstance, projectPredictors[i], projectPredictionCollector));
+                    i => ExecuteSingleProjectPredictor(projectInstance, projectPredictors[i], projectPredictionCollector, fileSystem));
             }
         }
 
         private static void ExecuteSingleProjectPredictor(
             ProjectInstance projectInstance,
             ValueAndTypeName<IProjectPredictor> projectPredictorAndName,
-            IProjectPredictionCollector projectPredictionCollector)
+            IProjectPredictionCollector projectPredictionCollector,
+            MSBuildFileSystemBase fileSystem)
         {
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 projectInstance,
-                projectPredictorAndName.TypeName);
+                projectPredictorAndName.TypeName,
+                fileSystem);
 
             projectPredictorAndName.Value.PredictInputsAndOutputs(
                 projectInstance,
-                predictionReporter);
+                predictionContext);
         }
     }
 }

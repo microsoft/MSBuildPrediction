@@ -23,27 +23,27 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string PublishTargetName = "Publish";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             if (IsPublishing(projectGraphNode.ProjectInstance))
             {
                 string publishDir = projectGraphNode.ProjectInstance.GetPropertyValue(PublishDirPropertyName);
-                PredictInputsAndOutputs(projectGraphNode, publishDir, predictionReporter);
+                PredictInputsAndOutputs(projectGraphNode, publishDir, predictionContext);
             }
         }
 
         internal static void PredictInputsAndOutputs(
             ProjectGraphNode projectGraphNode,
             string publishDir,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
-            ReportCopyToPublishDirectoryItems(projectGraphNode.ProjectInstance, publishDir, predictionReporter);
+            ReportCopyToPublishDirectoryItems(projectGraphNode.ProjectInstance, publishDir, predictionContext);
 
             // Note that GetCopyToPublishDirectoryItems effectively only is able to go one project reference deep despite appearing recursive for the same reasons as GetCopyToOutputDirectoryItems.
             // See: https://github.com/dotnet/sdk/blob/master/src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Publish.targets
             foreach (ProjectGraphNode dependency in projectGraphNode.ProjectReferences)
             {
-                ReportCopyToPublishDirectoryItems(dependency.ProjectInstance, publishDir, predictionReporter);
+                ReportCopyToPublishDirectoryItems(dependency.ProjectInstance, publishDir, predictionContext);
             }
         }
 
@@ -72,14 +72,14 @@ namespace Microsoft.Build.Prediction.Predictors
         private static void ReportCopyToPublishDirectoryItems(
             ProjectInstance projectInstance,
             string publishDir,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Process each item type considered in GetCopyToPublishDirectoryItems. Yes, Compile is considered.
-            ReportCopyToPublishDirectoryItems(projectInstance, ContentItemsPredictor.ContentItemName, publishDir, predictionReporter);
-            ReportCopyToPublishDirectoryItems(projectInstance, ContentItemsPredictor.ContentWithTargetPathItemName, publishDir, predictionReporter);
-            ReportCopyToPublishDirectoryItems(projectInstance, EmbeddedResourceItemsPredictor.EmbeddedResourceItemName, publishDir, predictionReporter);
-            ReportCopyToPublishDirectoryItems(projectInstance, CompileItemsPredictor.CompileItemName, publishDir, predictionReporter);
-            ReportCopyToPublishDirectoryItems(projectInstance, NoneItemsPredictor.NoneItemName, publishDir, predictionReporter);
+            ReportCopyToPublishDirectoryItems(projectInstance, ContentItemsPredictor.ContentItemName, publishDir, predictionContext);
+            ReportCopyToPublishDirectoryItems(projectInstance, ContentItemsPredictor.ContentWithTargetPathItemName, publishDir, predictionContext);
+            ReportCopyToPublishDirectoryItems(projectInstance, EmbeddedResourceItemsPredictor.EmbeddedResourceItemName, publishDir, predictionContext);
+            ReportCopyToPublishDirectoryItems(projectInstance, CompileItemsPredictor.CompileItemName, publishDir, predictionContext);
+            ReportCopyToPublishDirectoryItems(projectInstance, NoneItemsPredictor.NoneItemName, publishDir, predictionContext);
 
             // Process items added by AddDepsJsonAndRuntimeConfigToPublishItemsForReferencingProjects
             bool hasRuntimeOutput = projectInstance.GetPropertyValue(GetCopyToOutputDirectoryItemsGraphPredictor.HasRuntimeOutputPropertyName).Equals("true", StringComparison.OrdinalIgnoreCase);
@@ -92,11 +92,11 @@ namespace Microsoft.Build.Prediction.Predictors
                         string projectDepsFilePath = projectInstance.GetPropertyValue(GenerateBuildDependencyFilePredictor.ProjectDepsFilePathPropertyName);
                         if (!string.IsNullOrEmpty(projectDepsFilePath))
                         {
-                            predictionReporter.ReportInputFile(projectDepsFilePath);
+                            predictionContext.ReportInputFile(projectDepsFilePath);
 
                             if (!string.IsNullOrEmpty(publishDir))
                             {
-                                predictionReporter.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(projectDepsFilePath)));
+                                predictionContext.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(projectDepsFilePath)));
                             }
                         }
                     }
@@ -105,11 +105,11 @@ namespace Microsoft.Build.Prediction.Predictors
                         string publishDepsFilePath = GeneratePublishDependencyFilePredictor.GetEffectivePublishDepsFilePath(projectInstance);
                         if (!string.IsNullOrEmpty(publishDepsFilePath))
                         {
-                            predictionReporter.ReportInputFile(publishDepsFilePath);
+                            predictionContext.ReportInputFile(publishDepsFilePath);
 
                             if (!string.IsNullOrEmpty(publishDir))
                             {
-                                predictionReporter.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(publishDepsFilePath)));
+                                predictionContext.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(publishDepsFilePath)));
                             }
                         }
                     }
@@ -120,11 +120,11 @@ namespace Microsoft.Build.Prediction.Predictors
                     string projectRuntimeConfigFilePath = projectInstance.GetPropertyValue(GenerateRuntimeConfigurationFilesPredictor.ProjectRuntimeConfigFilePathPropertyName);
                     if (!string.IsNullOrEmpty(projectRuntimeConfigFilePath))
                     {
-                        predictionReporter.ReportInputFile(projectRuntimeConfigFilePath);
+                        predictionContext.ReportInputFile(projectRuntimeConfigFilePath);
 
                         if (!string.IsNullOrEmpty(publishDir))
                         {
-                            predictionReporter.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(projectRuntimeConfigFilePath)));
+                            predictionContext.ReportOutputFile(Path.Combine(publishDir, Path.GetFileName(projectRuntimeConfigFilePath)));
                         }
                     }
                 }
@@ -135,21 +135,21 @@ namespace Microsoft.Build.Prediction.Predictors
             ProjectInstance projectInstance,
             string itemName,
             string publishDir,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in projectInstance.GetItems(itemName))
             {
                 if (item.ShouldCopyToPublishDirectory())
                 {
                     // The item will be relative to the project instance passed in, not the current project instance, so make the path absolute.
-                    predictionReporter.ReportInputFile(Path.Combine(projectInstance.Directory, item.EvaluatedInclude));
+                    predictionContext.ReportInputFile(Path.Combine(projectInstance.Directory, item.EvaluatedInclude));
 
                     if (!string.IsNullOrEmpty(publishDir))
                     {
                         string targetPath = item.GetTargetPath();
                         if (!string.IsNullOrEmpty(targetPath))
                         {
-                            predictionReporter.ReportOutputFile(Path.Combine(publishDir, targetPath));
+                            predictionContext.ReportOutputFile(Path.Combine(publishDir, targetPath));
                         }
                     }
                 }

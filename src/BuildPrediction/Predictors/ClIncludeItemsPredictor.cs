@@ -16,16 +16,16 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in projectInstance.GetItems(ClIncludeItemName))
             {
                 // ClInclude items aren't directly used by the build process, but they're usually read during compilation of a cpp file via #include
                 // Because of this, they're merely a hint and might not actually be read, so check for file existence.
                 string clIncludeFullPath = Path.Combine(projectInstance.Directory, item.EvaluatedInclude);
-                if (File.Exists(clIncludeFullPath))
+                if (predictionContext.FileSystem.FileExists(clIncludeFullPath))
                 {
-                    predictionReporter.ReportInputFile(clIncludeFullPath);
+                    predictionContext.ReportInputFile(clIncludeFullPath);
                 }
             }
         }

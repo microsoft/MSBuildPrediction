@@ -11,6 +11,7 @@ using Microsoft.Build.Construction;
 using Microsoft.Build.Definition;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 using Microsoft.Build.Graph;
 using Xunit;
 
@@ -114,27 +115,29 @@ namespace Microsoft.Build.Prediction.Tests
             return ProjectInstance.FromProjectRootElement(projectRootElement, projectOptions);
         }
 
-        public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance)
+        public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance, MSBuildFileSystemBase fileSystem = null)
         {
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 projectInstance,
-                predictor.GetType().Name);
-            predictor.PredictInputsAndOutputs(projectInstance, predictionReporter);
+                predictor.GetType().Name,
+                fileSystem);
+            predictor.PredictInputsAndOutputs(projectInstance, predictionContext);
             return projectPredictionCollector.Predictions;
         }
 
-        public static ProjectPredictions GetProjectPredictions(this IProjectGraphPredictor predictor, string projectFile)
+        public static ProjectPredictions GetProjectPredictions(this IProjectGraphPredictor predictor, string projectFile, MSBuildFileSystemBase fileSystem = null)
         {
             var graph = new ProjectGraph(projectFile, _globalProperties, new ProjectCollection());
             var entryPointNode = graph.EntryPointNodes.Single();
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 entryPointNode.ProjectInstance,
-                predictor.GetType().Name);
-            predictor.PredictInputsAndOutputs(entryPointNode, predictionReporter);
+                predictor.GetType().Name,
+                fileSystem);
+            predictor.PredictInputsAndOutputs(entryPointNode, predictionContext);
             return projectPredictionCollector.Predictions;
         }
 

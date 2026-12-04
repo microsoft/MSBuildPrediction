@@ -17,18 +17,18 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // The symbols file as output directly from the compiler.
             foreach (ProjectItemInstance item in projectInstance.GetItems(DebugSymbolsIntermediatePathItemName))
             {
-                predictionReporter.ReportOutputFile(item.EvaluatedInclude);
+                predictionContext.ReportOutputFile(item.EvaluatedInclude);
             }
 
             // CopyFilesToOutputDirectory copies @(_DebugSymbolsIntermediatePath) items to the output directory using a different item group.
             foreach (ProjectItemInstance item in projectInstance.GetItems(DebugSymbolsOutputPathItemName))
             {
-                predictionReporter.ReportOutputFile(item.EvaluatedInclude);
+                predictionContext.ReportOutputFile(item.EvaluatedInclude);
             }
         }
     }

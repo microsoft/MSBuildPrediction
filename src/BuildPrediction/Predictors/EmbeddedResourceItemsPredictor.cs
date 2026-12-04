@@ -17,20 +17,20 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             string outDir = projectInstance.GetPropertyValue(OutDirPropertyName);
 
             foreach (ProjectItemInstance item in projectInstance.GetItems(EmbeddedResourceItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
 
                 if (!string.IsNullOrEmpty(outDir) && item.ShouldCopyToOutputDirectory())
                 {
                     string targetPath = item.GetTargetPath();
                     if (!string.IsNullOrEmpty(targetPath))
                     {
-                        predictionReporter.ReportOutputFile(Path.Combine(outDir, targetPath));
+                        predictionContext.ReportOutputFile(Path.Combine(outDir, targetPath));
                     }
                 }
             }

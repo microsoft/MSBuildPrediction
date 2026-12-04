@@ -23,7 +23,7 @@ public sealed class LinkItemsPredictor : IProjectPredictor
     private static readonly char[] IncludePathsSeparator = [';'];
 
     /// <inheritdoc />
-    public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter reporter)
+    public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
     {
         // This predictor only applies to vcxproj files
         if (!projectInstance.FullPath.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
@@ -35,13 +35,13 @@ public sealed class LinkItemsPredictor : IProjectPredictor
         HashSet<string> reportedFiles = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> reportedDirectories = new(StringComparer.OrdinalIgnoreCase);
 
-        ReportInputsForItemType(reporter, projectInstance, LinkItemName, reportedFiles, reportedDirectories);
-        ReportInputsForItemType(reporter, projectInstance, LibItemName, reportedFiles, reportedDirectories);
-        ReportInputsForItemType(reporter, projectInstance, ImpLibItemName, reportedFiles, reportedDirectories);
+        ReportInputsForItemType(predictionContext, projectInstance, LinkItemName, reportedFiles, reportedDirectories);
+        ReportInputsForItemType(predictionContext, projectInstance, LibItemName, reportedFiles, reportedDirectories);
+        ReportInputsForItemType(predictionContext, projectInstance, ImpLibItemName, reportedFiles, reportedDirectories);
     }
 
     private void ReportInputsForItemType(
-        ProjectPredictionReporter reporter,
+        ProjectPredictionContext predictionContext,
         ProjectInstance projectInstance,
         string itemType,
         HashSet<string> reportedFiles,
@@ -55,7 +55,7 @@ public sealed class LinkItemsPredictor : IProjectPredictor
 
         foreach (ProjectItemInstance item in items)
         {
-            reporter.ReportInputFile(item.EvaluatedInclude);
+            predictionContext.ReportInputFile(item.EvaluatedInclude);
 
             string[] additionalDependencies = item.GetMetadataValue(AdditionalDependenciesMetadata)
                 .Split(IncludePathsSeparator, StringSplitOptions.RemoveEmptyEntries);
@@ -64,7 +64,7 @@ public sealed class LinkItemsPredictor : IProjectPredictor
                 string trimmedDependency = dependency.Trim();
                 if (!string.IsNullOrEmpty(trimmedDependency) && reportedFiles.Add(trimmedDependency))
                 {
-                    reporter.ReportInputFile(trimmedDependency);
+                    predictionContext.ReportInputFile(trimmedDependency);
                 }
             }
 
@@ -75,7 +75,7 @@ public sealed class LinkItemsPredictor : IProjectPredictor
                 string trimmedDirectory = directory.Trim();
                 if (!string.IsNullOrEmpty(trimmedDirectory) && reportedDirectories.Add(trimmedDirectory))
                 {
-                    reporter.ReportInputDirectory(trimmedDirectory);
+                    predictionContext.ReportInputDirectory(trimmedDirectory);
                 }
             }
         }

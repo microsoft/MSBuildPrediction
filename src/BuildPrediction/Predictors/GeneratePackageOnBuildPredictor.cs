@@ -39,7 +39,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // This is based on NuGet.Build.Tasks.Pack.targets and GetPackOutputItemsTask
             // See: https://github.com/NuGet/NuGet.Client/blob/dev/src/NuGet.Core/NuGet.Build.Tasks.Pack/NuGet.Build.Tasks.Pack.targets
@@ -84,22 +84,22 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Nuspec files can also be provided instead of generated, in which case we should treat it like an input, not an output.
                 var nuspecFile = projectInstance.GetPropertyValue(NuspecFilePropertyName);
 
-                predictionReporter.ReportOutputFile(Path.Combine(packageOutputPath, fileBaseName + ".nupkg"));
+                predictionContext.ReportOutputFile(Path.Combine(packageOutputPath, fileBaseName + ".nupkg"));
                 if (string.IsNullOrEmpty(nuspecFile))
                 {
-                    predictionReporter.ReportOutputFile(Path.Combine(nuspecOutputPath, fileBaseName + ".nuspec"));
+                    predictionContext.ReportOutputFile(Path.Combine(nuspecOutputPath, fileBaseName + ".nuspec"));
                 }
                 else
                 {
-                    predictionReporter.ReportInputFile(nuspecFile);
+                    predictionContext.ReportInputFile(nuspecFile);
                 }
 
                 if (includeSource || includeSymbols)
                 {
-                    predictionReporter.ReportOutputFile(Path.Combine(packageOutputPath, fileBaseName + (symbolPackageFormat.Equals("snupkg", StringComparison.OrdinalIgnoreCase) ? ".snupkg" : ".symbols.nupkg")));
+                    predictionContext.ReportOutputFile(Path.Combine(packageOutputPath, fileBaseName + (symbolPackageFormat.Equals("snupkg", StringComparison.OrdinalIgnoreCase) ? ".snupkg" : ".symbols.nupkg")));
                     if (string.IsNullOrEmpty(nuspecFile))
                     {
-                        predictionReporter.ReportOutputFile(Path.Combine(nuspecOutputPath, fileBaseName + ".symbols.nuspec"));
+                        predictionContext.ReportOutputFile(Path.Combine(nuspecOutputPath, fileBaseName + ".symbols.nuspec"));
                     }
                 }
             }

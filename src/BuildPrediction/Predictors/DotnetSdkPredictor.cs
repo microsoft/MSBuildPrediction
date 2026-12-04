@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Runtime.CompilerServices;
 using Microsoft.Build.Execution;
+using Microsoft.Build.FileSystem;
 
 namespace Microsoft.Build.Prediction.Predictors;
 
@@ -15,12 +17,13 @@ public sealed class DotnetSdkPredictor : IProjectPredictor
 {
     internal const string UsingMicrosoftNETSdkPropertyName = "UsingMicrosoftNETSdk";
 
-    private readonly ConcurrentDictionary<string, bool> _globalJsonExistenceCache = new(PathComparer.Instance);
+    // Keyed by file system so that a cached result is never used for a different file system.
+    private readonly ConditionalWeakTable<MSBuildFileSystemBase, ConcurrentDictionary<string, bool>> _globalJsonExistenceCaches = new();
 
     /// <inheritdoc/>
     public void PredictInputsAndOutputs(
         ProjectInstance projectInstance,
-        ProjectPredictionReporter predictionReporter)
+        ProjectPredictionContext predictionContext)
     {
         var usingMicrosoftNETSdk = projectInstance.GetPropertyValue(UsingMicrosoftNETSdkPropertyName);
         if (!usingMicrosoftNETSdk.Equals("true", StringComparison.OrdinalIgnoreCase))
@@ -28,15 +31,23 @@ public sealed class DotnetSdkPredictor : IProjectPredictor
             return;
         }
 
+        MSBuildFileSystemBase fileSystem = predictionContext.FileSystem;
+        ConcurrentDictionary<string, bool> globalJsonExistenceCache = _globalJsonExistenceCaches.GetValue(fileSystem, static _ => new ConcurrentDictionary<string, bool>(PathComparer.Instance));
+
         // Microsoft.NET.Sdk reads global.json.
         string currentProbeDirectory = projectInstance.Directory;
         while (currentProbeDirectory != null)
         {
             string globalJsonPath = Path.Combine(currentProbeDirectory, "global.json");
-            bool globalJsonPathExists = _globalJsonExistenceCache.GetOrAdd(globalJsonPath, File.Exists);
+            if (!globalJsonExistenceCache.TryGetValue(globalJsonPath, out bool globalJsonPathExists))
+            {
+                globalJsonPathExists = fileSystem.FileExists(globalJsonPath);
+                globalJsonExistenceCache.TryAdd(globalJsonPath, globalJsonPathExists);
+            }
+
             if (globalJsonPathExists)
             {
-                predictionReporter.ReportInputFile(globalJsonPath);
+                predictionContext.ReportInputFile(globalJsonPath);
                 break;
             }
 

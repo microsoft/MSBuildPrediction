@@ -40,14 +40,14 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string TargetZonePropertyName = "TargetZone";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // Non-ClickOnce applications use $(Win32Manifest) as an input to CSC, and the _SetEmbeddedWin32ManifestProperties target sets $(Win32Manifest) = $(ApplicationManifest).
             // ClickOnce applications don't use $(Win32Manifest) but do use $(ApplicationManifest) as an input anyway, so just always consider it an input.
             string applicationManifest = projectInstance.GetPropertyValue(ApplicationManifestPropertyName);
             if (!string.IsNullOrEmpty(applicationManifest))
             {
-                predictionReporter.ReportInputFile(applicationManifest);
+                predictionContext.ReportInputFile(applicationManifest);
             }
 
             // ClickOnce applications
@@ -64,7 +64,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     {
                         foreach (ProjectItemInstance item in baseApplicationManifests)
                         {
-                            predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                            predictionContext.ReportInputFile(item.EvaluatedInclude);
                         }
                     }
                     else
@@ -74,7 +74,7 @@ namespace Microsoft.Build.Prediction.Predictors
                         {
                             if (item.EvaluatedInclude.EndsWith(ManifestExtension, StringComparison.OrdinalIgnoreCase))
                             {
-                                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                                predictionContext.ReportInputFile(item.EvaluatedInclude);
                             }
                         }
                     }
@@ -84,20 +84,20 @@ namespace Microsoft.Build.Prediction.Predictors
                 var applicationManifestName = projectInstance.GetPropertyValue(OutputTypePropertyName).Equals("library", StringComparison.OrdinalIgnoreCase)
                     ? "Native." + projectInstance.GetPropertyValue(AssemblyNamePropertyName) + ManifestExtension
                     : projectInstance.GetPropertyValue(TargetFileNamePropertyName) + ManifestExtension;
-                predictionReporter.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + applicationManifestName);
-                predictionReporter.ReportOutputFile(projectInstance.GetPropertyValue(OutDirPropertyName) + applicationManifestName);
+                predictionContext.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + applicationManifestName);
+                predictionContext.ReportOutputFile(projectInstance.GetPropertyValue(OutDirPropertyName) + applicationManifestName);
 
                 // Deployment manifest
                 var deploymentManifestName = projectInstance.GetPropertyValue(HostInBrowserPropertyName).Equals(bool.TrueString, StringComparison.OrdinalIgnoreCase)
                     ? projectInstance.GetPropertyValue(AssemblyNamePropertyName) + ".xbap"
                     : projectInstance.GetPropertyValue(AssemblyNamePropertyName) + ".application";
-                predictionReporter.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + deploymentManifestName);
-                predictionReporter.ReportOutputFile(projectInstance.GetPropertyValue(OutDirPropertyName) + deploymentManifestName);
+                predictionContext.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + deploymentManifestName);
+                predictionContext.ReportOutputFile(projectInstance.GetPropertyValue(OutDirPropertyName) + deploymentManifestName);
 
                 // Intermediate Trust info file
                 if (!string.IsNullOrEmpty(projectInstance.GetPropertyValue(TargetZonePropertyName)))
                 {
-                    predictionReporter.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + projectInstance.GetPropertyValue(TargetFileNamePropertyName) + ".TrustInfo.xml");
+                    predictionContext.ReportOutputFile(projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + projectInstance.GetPropertyValue(TargetFileNamePropertyName) + ".TrustInfo.xml");
                 }
             }
         }

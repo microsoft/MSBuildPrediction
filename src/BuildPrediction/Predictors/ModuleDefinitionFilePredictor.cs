@@ -20,7 +20,7 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string ModuleDefinitionFileMetadata = "ModuleDefinitionFile";
 
         /// <inheritdoc />
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter reporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to vcxproj files
             if (!projectInstance.FullPath.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
@@ -31,12 +31,12 @@ namespace Microsoft.Build.Prediction.Predictors
             // ModuleDefinitionFile are commonly added via an ItemDefinitionGroup, so use a HashSet to dedupe the repeats.
             var reportedInputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            ReportInputsForItemType(reporter, projectInstance, LinkItemName, reportedInputs);
-            ReportInputsForItemType(reporter, projectInstance, LibItemName, reportedInputs);
-            ReportInputsForItemType(reporter, projectInstance, ImpLibItemName, reportedInputs);
+            ReportInputsForItemType(predictionContext, projectInstance, LinkItemName, reportedInputs);
+            ReportInputsForItemType(predictionContext, projectInstance, LibItemName, reportedInputs);
+            ReportInputsForItemType(predictionContext, projectInstance, ImpLibItemName, reportedInputs);
         }
 
-        private void ReportInputsForItemType(ProjectPredictionReporter reporter, ProjectInstance projectInstance, string itemType, HashSet<string> reportedInputs)
+        private void ReportInputsForItemType(ProjectPredictionContext predictionContext, ProjectInstance projectInstance, string itemType, HashSet<string> reportedInputs)
         {
             ICollection<ProjectItemInstance> items = projectInstance.GetItems(itemType);
             if (items.Count == 0)
@@ -49,7 +49,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string moduleDefinitionFile = item.GetMetadataValue(ModuleDefinitionFileMetadata).Trim();
                 if (!string.IsNullOrEmpty(moduleDefinitionFile) && reportedInputs.Add(moduleDefinitionFile))
                 {
-                    reporter.ReportInputDirectory(moduleDefinitionFile);
+                    predictionContext.ReportInputDirectory(moduleDefinitionFile);
                 }
             }
         }

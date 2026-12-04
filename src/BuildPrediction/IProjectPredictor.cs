@@ -25,9 +25,9 @@ namespace Microsoft.Build.Prediction
         /// and idempotent fashion.
         /// </summary>
         /// <param name="projectInstance">The MSBuild <see cref="ProjectInstance"/> to use for predictions.</param>
-        /// <param name="predictionReporter">A reporter to report predictions to.</param>
+        /// <param name="predictionContext">The context for this prediction, used to report predictions and to access the file system.</param>
         void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter);
+            ProjectPredictionContext predictionContext);
     }
 }

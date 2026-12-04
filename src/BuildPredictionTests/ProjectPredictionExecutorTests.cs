@@ -176,26 +176,26 @@ namespace Microsoft.Build.Prediction.Tests
 
             public void PredictInputsAndOutputs(
                 ProjectInstance projectInstance,
-                ProjectPredictionReporter predictionReporter)
+                ProjectPredictionContext predictionContext)
             {
                 foreach (var item in _inputFiles)
                 {
-                    predictionReporter.ReportInputFile(item);
+                    predictionContext.ReportInputFile(item);
                 }
 
                 foreach (var item in _inputDirectories)
                 {
-                    predictionReporter.ReportInputDirectory(item);
+                    predictionContext.ReportInputDirectory(item);
                 }
 
                 foreach (var item in _outputFiles)
                 {
-                    predictionReporter.ReportOutputFile(item);
+                    predictionContext.ReportOutputFile(item);
                 }
 
                 foreach (var item in _outputDirectories)
                 {
-                    predictionReporter.ReportOutputDirectory(item);
+                    predictionContext.ReportOutputDirectory(item);
                 }
             }
         }

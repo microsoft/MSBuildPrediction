@@ -29,7 +29,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             var availableItemNames = new HashSet<string>(
                 projectInstance.GetItems(AvailableItemName).Select(item => item.EvaluatedInclude),
@@ -39,7 +39,7 @@ namespace Microsoft.Build.Prediction.Predictors
             {
                 foreach (ProjectItemInstance item in projectInstance.GetItems(availableItemName))
                 {
-                    predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                    predictionContext.ReportInputFile(item.EvaluatedInclude);
                 }
             }
         }

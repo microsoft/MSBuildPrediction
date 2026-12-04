@@ -104,12 +104,12 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
             var graph = new ProjectGraph(projectFile, null, projectCollection);
             ProjectGraphNode entryPoint = Assert.Single(graph.EntryPointNodes);
             var collector = new RecordingPredictionCollector(entryPoint.ProjectInstance);
-            var reporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 collector,
                 entryPoint.ProjectInstance,
                 nameof(ProjectFileAndImportsGraphPredictor));
 
-            new ProjectFileAndImportsGraphPredictor().PredictInputsAndOutputs(entryPoint, reporter);
+            new ProjectFileAndImportsGraphPredictor().PredictInputsAndOutputs(entryPoint, predictionContext);
 
             var expectedInputs = new HashSet<string>(StringComparer.Ordinal)
             {

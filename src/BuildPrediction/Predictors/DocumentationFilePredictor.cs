@@ -17,20 +17,20 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // The documentation file as output directly from the compiler.
             // Note that this item generally has exactly one item which is the value of $(DocumentationFile),
             // but this item is the one that's actually used so we'll use ti here too since it's included statically.
             foreach (ProjectItemInstance item in projectInstance.GetItems(DocFileItemItemName))
             {
-                predictionReporter.ReportOutputFile(item.EvaluatedInclude);
+                predictionContext.ReportOutputFile(item.EvaluatedInclude);
             }
 
             // CopyFilesToOutputDirectory copies @(DocFileItem) items to the output directory using a different item group.
             foreach (ProjectItemInstance item in projectInstance.GetItems(FinalDocFileItemName))
             {
-                predictionReporter.ReportOutputFile(item.EvaluatedInclude);
+                predictionContext.ReportOutputFile(item.EvaluatedInclude);
             }
         }
     }

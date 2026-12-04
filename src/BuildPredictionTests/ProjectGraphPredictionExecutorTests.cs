@@ -438,7 +438,7 @@ namespace Microsoft.Build.Prediction.Tests
                 _outputDirectories = outputDirectories ?? Array.Empty<string>();
             }
 
-            public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+            public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
             {
                 foreach (ProjectGraphNode dependency in projectGraphNode.ProjectReferences)
                 {
@@ -446,22 +446,22 @@ namespace Microsoft.Build.Prediction.Tests
 
                     foreach (string item in _inputFiles)
                     {
-                        predictionReporter.ReportInputFile(Path.GetFullPath(Path.Combine(dependencyDir, item)));
+                        predictionContext.ReportInputFile(Path.GetFullPath(Path.Combine(dependencyDir, item)));
                     }
 
                     foreach (string item in _inputDirectories)
                     {
-                        predictionReporter.ReportInputDirectory(Path.GetFullPath(Path.Combine(dependencyDir, item)));
+                        predictionContext.ReportInputDirectory(Path.GetFullPath(Path.Combine(dependencyDir, item)));
                     }
 
                     foreach (string item in _outputFiles)
                     {
-                        predictionReporter.ReportOutputFile(Path.GetFullPath(Path.Combine(dependencyDir, item)));
+                        predictionContext.ReportOutputFile(Path.GetFullPath(Path.Combine(dependencyDir, item)));
                     }
 
                     foreach (string item in _outputDirectories)
                     {
-                        predictionReporter.ReportOutputDirectory(Path.GetFullPath(Path.Combine(dependencyDir, item)));
+                        predictionContext.ReportOutputDirectory(Path.GetFullPath(Path.Combine(dependencyDir, item)));
                     }
                 }
             }
@@ -488,26 +488,26 @@ namespace Microsoft.Build.Prediction.Tests
 
             public void PredictInputsAndOutputs(
                 ProjectInstance projectInstance,
-                ProjectPredictionReporter predictionReporter)
+                ProjectPredictionContext predictionContext)
             {
                 foreach (var item in _inputFiles)
                 {
-                    predictionReporter.ReportInputFile(item);
+                    predictionContext.ReportInputFile(item);
                 }
 
                 foreach (var item in _inputDirectories)
                 {
-                    predictionReporter.ReportInputDirectory(item);
+                    predictionContext.ReportInputDirectory(item);
                 }
 
                 foreach (var item in _outputFiles)
                 {
-                    predictionReporter.ReportOutputFile(item);
+                    predictionContext.ReportOutputFile(item);
                 }
 
                 foreach (var item in _outputDirectories)
                 {
-                    predictionReporter.ReportOutputDirectory(item);
+                    predictionContext.ReportOutputDirectory(item);
                 }
             }
         }
@@ -557,7 +557,7 @@ namespace Microsoft.Build.Prediction.Tests
 
             public IReadOnlyCollection<string> StartedProjects => _startedProjects;
 
-            public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter predictionReporter)
+            public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
             {
                 _startedProjects.Enqueue(Path.GetFileNameWithoutExtension(projectInstance.FullPath));
                 if (Interlocked.Increment(ref _startedCount) <= _firstBatchSize)

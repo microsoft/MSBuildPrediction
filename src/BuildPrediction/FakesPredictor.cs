@@ -21,7 +21,7 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string FakesItemName = "Fakes";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             if (!projectInstance.GetPropertyValue(FakesImportedPropertyName).Equals("true", StringComparison.OrdinalIgnoreCase))
             {
@@ -31,12 +31,12 @@ namespace Microsoft.Build.Prediction.Predictors
             string fakesOutputPath = projectInstance.GetPropertyValue(FakesOutputPathPropertyName);
             foreach (ProjectItemInstance item in projectInstance.GetItems(FakesItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
 
                 if (!string.IsNullOrWhiteSpace(fakesOutputPath))
                 {
                     string fakesAssembly = Path.Combine(fakesOutputPath, $"{Path.GetFileNameWithoutExtension(item.EvaluatedInclude)}.Fakes.dll");
-                    predictionReporter.ReportOutputFile(fakesAssembly);
+                    predictionContext.ReportOutputFile(fakesAssembly);
                 }
             }
         }
