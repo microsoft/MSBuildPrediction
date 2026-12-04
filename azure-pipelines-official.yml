@@ -7,6 +7,8 @@ variables:
   MSBuildArgs: '"/p:Platform=$(BuildPlatform)" "/p:Configuration=$(BuildConfiguration)" "/BinaryLogger:$(LogDirectory)/msbuild.binlog"'
   SignType: 'Real'
   TeamName: 'MSBuild'
+  # The agent no longer ships Node 20; run Node 20 tasks (e.g. the template-injected MicroBuildCleanup) on Node 24.
+  AGENT_RESTRICT_EOL_NODE_VERSIONS: true
 trigger:
   batch: true
   branches:
