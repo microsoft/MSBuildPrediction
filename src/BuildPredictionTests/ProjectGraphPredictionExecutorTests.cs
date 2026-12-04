@@ -2,8 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
@@ -343,6 +346,47 @@ namespace Microsoft.Build.Prediction.Tests
                 expectedOutputDirectories);
         }
 
+        [Fact]
+        public void MostExpensiveProjectsStartFirst()
+        {
+            const int maxDegreeOfParallelism = 2;
+            var startRecorder = new StartOrderRecordingPredictor(maxDegreeOfParallelism);
+            var executor = new ProjectGraphPredictionExecutor(
+                Array.Empty<IProjectGraphPredictor>(),
+                new IProjectPredictor[] { startRecorder },
+                new ProjectPredictionOptions { MaxDegreeOfParallelism = maxDegreeOfParallelism });
+
+            // The root references 8 leaves. One leaf has many items, the rest are empty.
+            ProjectRootElement root = CreateProject("root");
+            for (int i = 0; i < 8; i++)
+            {
+                string leafName = "leaf" + i;
+                ProjectRootElement leaf = CreateProject(leafName);
+                if (i == 5)
+                {
+                    for (int j = 0; j < 100; j++)
+                    {
+                        leaf.AddItem("Compile", $"file{j}.cs");
+                    }
+                }
+
+                leaf.Save();
+                root.AddItem("ProjectReference", $@"..\{leafName}\{leafName}.proj");
+            }
+
+            root.Save();
+
+            var projectGraph = new ProjectGraph(root.FullPath, new ProjectCollection());
+            executor.PredictInputsAndOutputs(projectGraph);
+
+            Assert.Equal(projectGraph.ProjectNodes.Count, startRecorder.StartedProjects.Count);
+
+            // The leaf with many items and the root with many references are the most expensive, so both threads start with them.
+            Assert.Equal(
+                new[] { "leaf5", "root" },
+                startRecorder.StartedProjects.Take(maxDegreeOfParallelism).OrderBy(name => name, StringComparer.Ordinal));
+        }
+
         private ProjectRootElement CreateProject(string projectName)
         {
             string projectPath = Path.Combine(_rootDir, projectName, projectName + ".proj");
@@ -491,6 +535,36 @@ namespace Microsoft.Build.Prediction.Tests
                 IEnumerable<string> outputDirectories)
                 : base(inputFiles, inputDirectories, outputFiles, outputDirectories)
             {
+            }
+        }
+
+        /// <summary>
+        /// Records the order in which projects start. The first <c>firstBatchSize</c> projects wait for each other
+        /// before continuing, so no other project can start before all of them have been recorded.
+        /// </summary>
+        private sealed class StartOrderRecordingPredictor : IProjectPredictor
+        {
+            private readonly ConcurrentQueue<string> _startedProjects = new ConcurrentQueue<string>();
+            private readonly CountdownEvent _firstBatchStarted;
+            private readonly int _firstBatchSize;
+            private int _startedCount;
+
+            public StartOrderRecordingPredictor(int firstBatchSize)
+            {
+                _firstBatchSize = firstBatchSize;
+                _firstBatchStarted = new CountdownEvent(firstBatchSize);
+            }
+
+            public IReadOnlyCollection<string> StartedProjects => _startedProjects;
+
+            public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
+            {
+                _startedProjects.Enqueue(Path.GetFileNameWithoutExtension(projectInstance.FullPath));
+                if (Interlocked.Increment(ref _startedCount) <= _firstBatchSize)
+                {
+                    _firstBatchStarted.Signal();
+                    Assert.True(_firstBatchStarted.Wait(TimeSpan.FromSeconds(30)), "The first projects should run concurrently.");
+                }
             }
         }
     }
