@@ -103,7 +103,7 @@ namespace Microsoft.Build.Prediction
             IProjectPredictionCollector projectPredictionCollector,
             MSBuildFileSystemBase fileSystem)
         {
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 projectInstance,
                 projectPredictorAndName.TypeName,
@@ -111,7 +111,7 @@ namespace Microsoft.Build.Prediction
 
             projectPredictorAndName.Value.PredictInputsAndOutputs(
                 projectInstance,
-                predictionReporter);
+                predictionContext);
         }
     }
 }

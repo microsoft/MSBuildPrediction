@@ -29,7 +29,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         /// <inheritdoc />
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Determine the active Targets in this Project.
             var activeTargets = new Dictionary<string, ProjectTargetInstance>(StringComparer.OrdinalIgnoreCase);
@@ -37,12 +37,12 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
             // Start with the default targets, initial targets and all of their parent targets, the closure of its dependencies.
             foreach (string target in projectInstance.DefaultTargets)
             {
-                projectInstance.AddToActiveTargets(target, activeTargets, predictionReporter.FileSystem);
+                projectInstance.AddToActiveTargets(target, activeTargets, predictionContext.FileSystem);
             }
 
             foreach (string target in projectInstance.InitialTargets)
             {
-                projectInstance.AddToActiveTargets(target, activeTargets, predictionReporter.FileSystem);
+                projectInstance.AddToActiveTargets(target, activeTargets, predictionContext.FileSystem);
             }
 
             // Aside from InitialTargets and DefaultTargets, for completeness of inputs/outputs detection,
@@ -51,15 +51,15 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
             foreach (ProjectTargetInstance target in projectInstance.Targets.Values
                 .Where(t => string.Equals(t.Location.File, projectInstance.ProjectFileLocation.File, PathComparer.Comparison)))
             {
-                projectInstance.AddToActiveTargets(target.Name, activeTargets, predictionReporter.FileSystem);
+                projectInstance.AddToActiveTargets(target.Name, activeTargets, predictionContext.FileSystem);
             }
 
-            projectInstance.AddBeforeAndAfterTargets(activeTargets, predictionReporter.FileSystem);
+            projectInstance.AddBeforeAndAfterTargets(activeTargets, predictionContext.FileSystem);
 
             // Then parse copy tasks for these targets.
             foreach (KeyValuePair<string, ProjectTargetInstance> target in activeTargets)
             {
-                ParseCopyTask(target.Value, projectInstance, predictionReporter);
+                ParseCopyTask(target.Value, projectInstance, predictionContext);
             }
         }
 
@@ -69,18 +69,18 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         private static void ParseCopyTask(
             ProjectTargetInstance target,
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Get all Copy tasks from targets.
             List<ProjectTaskInstance> tasks = target.Tasks
                 .Where(task => string.Equals(task.Name, CopyTaskName, StringComparison.Ordinal))
                 .ToList();
 
-            if (tasks.Any() && projectInstance.EvaluateConditionCarefully(target.Condition, predictionReporter.FileSystem))
+            if (tasks.Any() && projectInstance.EvaluateConditionCarefully(target.Condition, predictionContext.FileSystem))
             {
                 foreach (ProjectTaskInstance task in tasks)
                 {
-                    if (projectInstance.EvaluateConditionCarefully(task.Condition, predictionReporter.FileSystem))
+                    if (projectInstance.EvaluateConditionCarefully(task.Condition, predictionContext.FileSystem))
                     {
                         bool hasSourceFiles = task.Parameters.TryGetValue(CopyTaskSourceFiles, out string sourceFiles) && !string.IsNullOrEmpty(sourceFiles);
                         bool hasSourceFolders = task.Parameters.TryGetValue(CopyTaskSourceFolders, out string sourceFolders) && !string.IsNullOrEmpty(sourceFolders);
@@ -121,11 +121,11 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                         {
                             if (hasSourceFolders)
                             {
-                                predictionReporter.ReportInputDirectory(file);
+                                predictionContext.ReportInputDirectory(file);
                             }
                             else
                             {
-                                predictionReporter.ReportInputFile(file);
+                                predictionContext.ReportInputFile(file);
                             }
                         }
 
@@ -141,7 +141,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                              inputs.NumBatchExpressions == 1 && inputs.NumExpressions == 1) ||
                             (outputs.NumBatchExpressions == 0 && inputs.NumBatchExpressions == 0))
                         {
-                            ProcessOutputs(inputs.Paths, outputs.Paths, hasDestinationFolder, predictionReporter);
+                            ProcessOutputs(inputs.Paths, outputs.Paths, hasDestinationFolder, predictionContext);
                         }
                         else
                         {
@@ -160,12 +160,12 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         /// The outputs specified in the DestinationFolder or DestinationFiles attribute on a copy task.
         /// </param>
         /// <param name="copyTaskSpecifiesDestinationFolder">True if the user has specified DestinationFolder.</param>
-        /// <param name="predictionReporter">A reporter to report predictions to.</param>
+        /// <param name="predictionContext">The context for this prediction, used to report predictions and to access the file system.</param>
         private static void ProcessOutputs(
             List<string> inputs,
             List<string> outputs,
             bool copyTaskSpecifiesDestinationFolder,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             for (int i = 0; i < inputs.Count; i++)
             {
@@ -200,7 +200,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                     predictedOutputDirectory = Path.GetDirectoryName(outputs[i]);
                 }
 
-                predictionReporter.ReportOutputDirectory(predictedOutputDirectory);
+                predictionContext.ReportOutputDirectory(predictedOutputDirectory);
             }
         }
 

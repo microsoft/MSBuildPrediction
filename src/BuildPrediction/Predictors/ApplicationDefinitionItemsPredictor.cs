@@ -15,11 +15,11 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in projectInstance.GetItems(ApplicationDefinitionItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
             }
         }
     }

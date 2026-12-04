@@ -33,14 +33,14 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             List<string> configFiles = FindConfigFiles(projectInstance);
 
             foreach (string configFile in configFiles)
             {
                 string configFileFullPath = Path.Combine(projectInstance.Directory, configFile);
-                string configFileContent = predictionReporter.FileSystem.ReadFileAllText(configFileFullPath);
+                string configFileContent = predictionContext.FileSystem.ReadFileAllText(configFileFullPath);
                 bool isTsConfig = Path.GetFileName(configFile).Equals(TsConfigFileName, PathComparer.Comparison);
 
                 TsConfig tsConfig;
@@ -63,7 +63,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     foreach (string file in tsConfig.Files)
                     {
                         string fileFullPath = PathUtilities.NormalizePath(Path.Combine(configFileDir, file));
-                        predictionReporter.ReportInputFile(fileFullPath);
+                        predictionContext.ReportInputFile(fileFullPath);
                     }
                 }
 
@@ -108,20 +108,20 @@ namespace Microsoft.Build.Prediction.Predictors
                         }
 
                         // Some globs might point to non-existent paths.
-                        if (!predictionReporter.FileSystem.DirectoryExists(directoryToEnumerate))
+                        if (!predictionContext.FileSystem.DirectoryExists(directoryToEnumerate))
                         {
                             continue;
                         }
 
-                        foreach (string file in predictionReporter.FileSystem.EnumerateFiles(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
+                        foreach (string file in predictionContext.FileSystem.EnumerateFiles(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
                         {
                             if (finalGlob.IsMatch(file))
                             {
-                                predictionReporter.ReportInputFile(file);
+                                predictionContext.ReportInputFile(file);
                             }
                         }
 
-                        foreach (string directory in predictionReporter.FileSystem.EnumerateDirectories(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
+                        foreach (string directory in predictionContext.FileSystem.EnumerateDirectories(directoryToEnumerate, "*", SearchOption.TopDirectoryOnly))
                         {
                             directoriesToEnumerate.Enqueue(directory);
                         }
@@ -133,13 +133,13 @@ namespace Microsoft.Build.Prediction.Predictors
                     if (!string.IsNullOrEmpty(tsConfig.CompilerOptions.OutFile))
                     {
                         string outFileFullPath = PathUtilities.NormalizePath(Path.Combine(configFileDir, tsConfig.CompilerOptions.OutFile));
-                        predictionReporter.ReportOutputFile(outFileFullPath);
+                        predictionContext.ReportOutputFile(outFileFullPath);
                     }
 
                     if (!string.IsNullOrEmpty(tsConfig.CompilerOptions.OutDir))
                     {
                         string outDirFullPath = PathUtilities.NormalizePath(Path.Combine(configFileDir, tsConfig.CompilerOptions.OutDir));
-                        predictionReporter.ReportOutputDirectory(outDirFullPath);
+                        predictionContext.ReportOutputDirectory(outDirFullPath);
                     }
                 }
             }

@@ -18,7 +18,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             string outDir = projectInstance.GetPropertyValue(OutDirPropertyName);
 
@@ -26,12 +26,12 @@ namespace Microsoft.Build.Prediction.Predictors
             foreach (ProjectItemInstance item in projectInstance.GetItems(IntermediateAssemblyItemName))
             {
                 var intermediateAssembly = item.EvaluatedInclude;
-                predictionReporter.ReportOutputFile(intermediateAssembly);
+                predictionContext.ReportOutputFile(intermediateAssembly);
 
                 // CopyFilesToOutputDirectory copies @(IntermediateAssembly) items to the output directory.
                 if (!string.IsNullOrWhiteSpace(outDir))
                 {
-                    predictionReporter.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(intermediateAssembly)));
+                    predictionContext.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(intermediateAssembly)));
                 }
             }
         }

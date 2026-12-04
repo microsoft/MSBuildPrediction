@@ -21,17 +21,17 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string HasRuntimeOutputPropertyName = "HasRuntimeOutput";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             string outDir = projectGraphNode.ProjectInstance.GetPropertyValue(OutDirPropertyName);
             HashSet<ProjectGraphNode> visitedNodes = new();
-            PredictInputsAndOutputs(projectGraphNode, outDir, predictionReporter, visitedNodes);
+            PredictInputsAndOutputs(projectGraphNode, outDir, predictionContext, visitedNodes);
         }
 
         private static void PredictInputsAndOutputs(
             ProjectGraphNode projectGraphNode,
             string outDir,
-            ProjectPredictionReporter predictionReporter,
+            ProjectPredictionContext predictionContext,
             HashSet<ProjectGraphNode> visitedNodes)
         {
             ProjectInstance projectInstance = projectGraphNode.ProjectInstance;
@@ -48,7 +48,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     ReportProjectReferenceOutput(
                         dependency.ProjectInstance,
                         outDir,
-                        predictionReporter,
+                        predictionContext,
                         projectReferenceContentByPath);
 
                     if (!visitedNodes.Add(dependency))
@@ -60,18 +60,18 @@ namespace Microsoft.Build.Prediction.Predictors
                     // If transitive, recurse
                     if (copyContentTransitively)
                     {
-                        PredictInputsAndOutputs(dependency, outDir, predictionReporter, visitedNodes);
+                        PredictInputsAndOutputs(dependency, outDir, predictionContext, visitedNodes);
                     }
 
                     // Process each item type considered in GetCopyToOutputDirectoryItems. Yes, Compile is considered.
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, ContentItemsPredictor.ContentItemName, outDir, predictionReporter);
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, ContentItemsPredictor.ContentWithTargetPathItemName, outDir, predictionReporter);
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, EmbeddedResourceItemsPredictor.EmbeddedResourceItemName, outDir, predictionReporter);
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, CompileItemsPredictor.CompileItemName, outDir, predictionReporter);
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, NoneItemsPredictor.NoneItemName, outDir, predictionReporter);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, ContentItemsPredictor.ContentItemName, outDir, predictionContext);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, ContentItemsPredictor.ContentWithTargetPathItemName, outDir, predictionContext);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, EmbeddedResourceItemsPredictor.EmbeddedResourceItemName, outDir, predictionContext);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, CompileItemsPredictor.CompileItemName, outDir, predictionContext);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, NoneItemsPredictor.NoneItemName, outDir, predictionContext);
 
                     // Process each item type considered in GetCopyToOutputDirectoryXamlAppDefs
-                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, XamlAppDefPredictor.XamlAppDefItemName, outDir, predictionReporter);
+                    ReportCopyToOutputDirectoryItemsAsInputs(dependency.ProjectInstance, XamlAppDefPredictor.XamlAppDefItemName, outDir, predictionContext);
 
                     // Process items added by AddDepsJsonAndRuntimeConfigToCopyItemsForReferencingProjects
                     bool hasRuntimeOutput = dependency.ProjectInstance.GetPropertyValue(HasRuntimeOutputPropertyName).Equals("true", StringComparison.OrdinalIgnoreCase);
@@ -82,8 +82,8 @@ namespace Microsoft.Build.Prediction.Predictors
                             string projectDepsFilePath = dependency.ProjectInstance.GetPropertyValue(GenerateBuildDependencyFilePredictor.ProjectDepsFilePathPropertyName);
                             if (!string.IsNullOrEmpty(projectDepsFilePath))
                             {
-                                predictionReporter.ReportInputFile(projectDepsFilePath);
-                                predictionReporter.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectDepsFilePath)));
+                                predictionContext.ReportInputFile(projectDepsFilePath);
+                                predictionContext.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectDepsFilePath)));
                             }
                         }
 
@@ -92,15 +92,15 @@ namespace Microsoft.Build.Prediction.Predictors
                             string projectRuntimeConfigFilePath = dependency.ProjectInstance.GetPropertyValue(GenerateRuntimeConfigurationFilesPredictor.ProjectRuntimeConfigFilePathPropertyName);
                             if (!string.IsNullOrEmpty(projectRuntimeConfigFilePath))
                             {
-                                predictionReporter.ReportInputFile(projectRuntimeConfigFilePath);
-                                predictionReporter.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectRuntimeConfigFilePath)));
+                                predictionContext.ReportInputFile(projectRuntimeConfigFilePath);
+                                predictionContext.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectRuntimeConfigFilePath)));
                             }
 
                             string projectRuntimeConfigDevFilePath = dependency.ProjectInstance.GetPropertyValue(GenerateRuntimeConfigurationFilesPredictor.ProjectRuntimeConfigDevFilePathPropertyName);
                             if (!string.IsNullOrEmpty(projectRuntimeConfigDevFilePath))
                             {
-                                predictionReporter.ReportInputFile(projectRuntimeConfigDevFilePath);
-                                predictionReporter.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectRuntimeConfigDevFilePath)));
+                                predictionContext.ReportInputFile(projectRuntimeConfigDevFilePath);
+                                predictionContext.ReportOutputFile(Path.Combine(outDir, Path.GetFileName(projectRuntimeConfigDevFilePath)));
                             }
                         }
                     }
@@ -118,11 +118,11 @@ namespace Microsoft.Build.Prediction.Predictors
                             foreach (ProjectItemInstance item in dependency.ProjectInstance.GetItems(FakesPredictor.FakesItemName))
                             {
                                 string fakesAssemblyFileName = $"{Path.GetFileNameWithoutExtension(item.EvaluatedInclude)}.Fakes.dll";
-                                predictionReporter.ReportInputFile(Path.Combine(fakesOutputPath, fakesAssemblyFileName));
+                                predictionContext.ReportInputFile(Path.Combine(fakesOutputPath, fakesAssemblyFileName));
 
                                 if (!string.IsNullOrEmpty(outDir))
                                 {
-                                    predictionReporter.ReportOutputFile(Path.Combine(outDir, fakesAssemblyFileName));
+                                    predictionContext.ReportOutputFile(Path.Combine(outDir, fakesAssemblyFileName));
                                 }
                             }
                         }
@@ -134,7 +134,7 @@ namespace Microsoft.Build.Prediction.Predictors
         private static void ReportProjectReferenceOutput(
             ProjectInstance dependency,
             string outDir,
-            ProjectPredictionReporter predictionReporter,
+            ProjectPredictionContext predictionContext,
             Dictionary<string, ProjectReferenceContentInfo> projectReferenceContentByPath)
         {
             if (!projectReferenceContentByPath.TryGetValue(dependency.FullPath, out ProjectReferenceContentInfo contentInfo)
@@ -152,7 +152,7 @@ namespace Microsoft.Build.Prediction.Predictors
             string absoluteTargetPath = Path.IsPathRooted(targetPath)
                 ? targetPath
                 : Path.Combine(dependency.Directory, targetPath);
-            predictionReporter.ReportInputFile(absoluteTargetPath);
+            predictionContext.ReportInputFile(absoluteTargetPath);
 
             if (string.IsNullOrEmpty(outDir))
             {
@@ -161,7 +161,7 @@ namespace Microsoft.Build.Prediction.Predictors
 
             foreach (string explicitTargetPath in contentInfo.ExplicitTargetPaths)
             {
-                predictionReporter.ReportOutputFile(Path.Combine(outDir, explicitTargetPath));
+                predictionContext.ReportOutputFile(Path.Combine(outDir, explicitTargetPath));
             }
 
             if (contentInfo.UsesDefaultTargetPath)
@@ -169,7 +169,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string defaultTargetPath = Path.GetFileName(absoluteTargetPath);
                 if (!contentInfo.ExplicitTargetPaths.Contains(defaultTargetPath))
                 {
-                    predictionReporter.ReportOutputFile(Path.Combine(outDir, defaultTargetPath));
+                    predictionContext.ReportOutputFile(Path.Combine(outDir, defaultTargetPath));
                 }
             }
         }
@@ -202,21 +202,21 @@ namespace Microsoft.Build.Prediction.Predictors
             ProjectInstance projectInstance,
             string itemName,
             string outDir,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in projectInstance.GetItems(itemName))
             {
                 if (item.ShouldCopyToOutputDirectory())
                 {
                     // The item will be relative to the project instance passed in, not the current project instance, so make the path absolute.
-                    predictionReporter.ReportInputFile(Path.Combine(projectInstance.Directory, item.EvaluatedInclude));
+                    predictionContext.ReportInputFile(Path.Combine(projectInstance.Directory, item.EvaluatedInclude));
 
                     if (!string.IsNullOrEmpty(outDir))
                     {
                         string targetPath = item.GetTargetPath();
                         if (!string.IsNullOrEmpty(targetPath))
                         {
-                            predictionReporter.ReportOutputFile(Path.Combine(outDir, targetPath));
+                            predictionContext.ReportOutputFile(Path.Combine(outDir, targetPath));
                         }
                     }
                 }

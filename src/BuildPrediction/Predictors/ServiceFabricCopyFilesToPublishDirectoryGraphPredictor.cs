@@ -13,7 +13,7 @@ namespace Microsoft.Build.Prediction.Predictors
     public sealed class ServiceFabricCopyFilesToPublishDirectoryGraphPredictor : IProjectGraphPredictor
     {
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             ProjectInstance projectInstance = projectGraphNode.ProjectInstance;
 
@@ -27,13 +27,13 @@ namespace Microsoft.Build.Prediction.Predictors
             // since that requires cracking open the service manifest to find the correct subdir. Instead we'll just predict the directory.
             foreach (ProjectGraphNode projectReference in projectGraphNode.ProjectReferences)
             {
-                GetCopyToPublishDirectoryItemsGraphPredictor.PredictInputsAndOutputs(projectReference, publishDir: null, predictionReporter);
+                GetCopyToPublishDirectoryItemsGraphPredictor.PredictInputsAndOutputs(projectReference, publishDir: null, predictionContext);
             }
 
             string publishDir = projectInstance.GetPropertyValue(GetCopyToPublishDirectoryItemsGraphPredictor.PublishDirPropertyName);
             if (!string.IsNullOrEmpty(publishDir))
             {
-                predictionReporter.ReportOutputDirectory(publishDir);
+                predictionContext.ReportOutputDirectory(publishDir);
             }
         }
     }

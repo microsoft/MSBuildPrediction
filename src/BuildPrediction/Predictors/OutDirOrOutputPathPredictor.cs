@@ -16,7 +16,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // For an MSBuild project, the output goes to $(OutDir) by default. Usually $(OutDir)
             // equals $(OutputPath). Many targets expect OutputPath/OutDir to be defined and
@@ -24,7 +24,7 @@ namespace Microsoft.Build.Prediction.Predictors
             string outDir = projectInstance.GetPropertyValue(OutDirMacro);
             if (!string.IsNullOrWhiteSpace(outDir))
             {
-                predictionReporter.ReportOutputDirectory(outDir);
+                predictionContext.ReportOutputDirectory(outDir);
             }
             else
             {
@@ -33,7 +33,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string outputPath = projectInstance.GetPropertyValue(OutputPathMacro);
                 if (!string.IsNullOrWhiteSpace(outputPath))
                 {
-                    predictionReporter.ReportOutputDirectory(outputPath);
+                    predictionContext.ReportOutputDirectory(outputPath);
                 }
             }
         }

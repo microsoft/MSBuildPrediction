@@ -12,7 +12,7 @@ namespace Microsoft.Build.Prediction.Predictors
     public sealed class ProjectFileAndImportsGraphPredictor : IProjectGraphPredictor
     {
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             if (projectGraphNode.ProjectReferences.Count == 0)
             {
@@ -29,14 +29,14 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Predict the project file itself and all its imports.
                 if (seenInputPaths.Add(currentNode.ProjectInstance.FullPath))
                 {
-                    predictionReporter.ReportInputFile(currentNode.ProjectInstance.FullPath);
+                    predictionContext.ReportInputFile(currentNode.ProjectInstance.FullPath);
                 }
 
                 foreach (string import in currentNode.ProjectInstance.ImportPaths)
                 {
                     if (seenInputPaths.Add(import))
                     {
-                        predictionReporter.ReportInputFile(import);
+                        predictionContext.ReportInputFile(import);
                     }
                 }
 

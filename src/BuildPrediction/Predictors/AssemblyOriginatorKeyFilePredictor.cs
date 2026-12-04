@@ -18,7 +18,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // The key file is only an input when signing is enabled.
             var signAssembly = projectInstance.GetPropertyValue(SignAssemblyPropertyName);
@@ -30,7 +30,7 @@ namespace Microsoft.Build.Prediction.Predictors
             var assemblyOriginatorKeyFile = projectInstance.GetPropertyValue(AssemblyOriginatorKeyFilePropertyName);
             if (!string.IsNullOrEmpty(assemblyOriginatorKeyFile))
             {
-                predictionReporter.ReportInputFile(assemblyOriginatorKeyFile);
+                predictionContext.ReportInputFile(assemblyOriginatorKeyFile);
             }
         }
     }

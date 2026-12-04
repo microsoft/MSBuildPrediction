@@ -19,7 +19,7 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string RoleTypeMetadataName = "RoleType";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             ProjectInstance projectInstance = projectGraphNode.ProjectInstance;
 
@@ -55,7 +55,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 {
                     // The item will be relative to the referenced project, not the current ccproj, so make the path absolute.
                     string fullPath = Path.Combine(referencedProjectInstance.Directory, item.EvaluatedInclude);
-                    predictionReporter.ReportInputFile(fullPath);
+                    predictionContext.ReportInputFile(fullPath);
                 }
 
                 // The PipelineTransformPhase target builds up FilesForPackagingFromProject items in a bunch of different CollectFilesFrom* dependent targets.
@@ -66,17 +66,17 @@ namespace Microsoft.Build.Prediction.Predictors
                 {
                     // The item will be relative to the referenced project, not the current ccproj, so make the path absolute.
                     string fullPath = Path.Combine(referencedProjectInstance.Directory, item.EvaluatedInclude);
-                    predictionReporter.ReportInputFile(fullPath);
+                    predictionContext.ReportInputFile(fullPath);
                 }
 
                 // Emulates the CollectFilesFromReference target.
                 foreach (ProjectItemInstance item in referencedProjectInstance.GetItems(ReferenceItemsPredictor.ReferenceItemName))
                 {
-                    if (ReferenceItemsPredictor.TryGetReferenceItemFilePath(predictionReporter.FileSystem, referencedProjectInstance, item, out string filePath))
+                    if (ReferenceItemsPredictor.TryGetReferenceItemFilePath(predictionContext.FileSystem, referencedProjectInstance, item, out string filePath))
                     {
                         // The item will be relative to the referenced project, not the current ccproj, so make the path absolute.
                         string fullPath = Path.GetFullPath(Path.Combine(referencedProjectInstance.Directory, filePath));
-                        predictionReporter.ReportInputFile(fullPath);
+                        predictionContext.ReportInputFile(fullPath);
                     }
                 }
             }

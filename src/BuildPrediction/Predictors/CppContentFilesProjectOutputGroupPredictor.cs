@@ -24,7 +24,7 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string MediaItemName = "Media";
 
         /// <inheritdoc />
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter reporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to vcxproj files
             if (!projectInstance.FullPath.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
@@ -32,17 +32,17 @@ namespace Microsoft.Build.Prediction.Predictors
                 return;
             }
 
-            ReportInputsForItemType(reporter, projectInstance, XmlItemName);
-            ReportInputsForItemType(reporter, projectInstance, TextItemName);
-            ReportInputsForItemType(reporter, projectInstance, FontItemName);
-            ReportInputsForItemType(reporter, projectInstance, ObjectItemName);
-            ReportInputsForItemType(reporter, projectInstance, LibraryItemName);
-            ReportInputsForItemType(reporter, projectInstance, ManifestItemName);
-            ReportInputsForItemType(reporter, projectInstance, ImageItemName);
-            ReportInputsForItemType(reporter, projectInstance, MediaItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, XmlItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, TextItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, FontItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, ObjectItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, LibraryItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, ManifestItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, ImageItemName);
+            ReportInputsForItemType(predictionContext, projectInstance, MediaItemName);
         }
 
-        private void ReportInputsForItemType(ProjectPredictionReporter reporter, ProjectInstance projectInstance, string itemType)
+        private void ReportInputsForItemType(ProjectPredictionContext predictionContext, ProjectInstance projectInstance, string itemType)
         {
             ICollection<ProjectItemInstance> items = projectInstance.GetItems(itemType);
             if (items.Count == 0)
@@ -52,7 +52,7 @@ namespace Microsoft.Build.Prediction.Predictors
 
             foreach (ProjectItemInstance item in items)
             {
-                reporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
             }
         }
     }

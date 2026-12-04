@@ -18,7 +18,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to sqlproj files
             if (!projectInstance.FullPath.EndsWith(".sqlproj", StringComparison.OrdinalIgnoreCase))
@@ -28,17 +28,17 @@ namespace Microsoft.Build.Prediction.Predictors
 
             foreach (ProjectItemInstance item in projectInstance.GetItems(BuildItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
             }
 
             foreach (ProjectItemInstance item in projectInstance.GetItems(PostDeployItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
             }
 
             foreach (ProjectItemInstance item in projectInstance.GetItems(PreDeployItemName))
             {
-                predictionReporter.ReportInputFile(item.EvaluatedInclude);
+                predictionContext.ReportInputFile(item.EvaluatedInclude);
             }
         }
     }

@@ -25,7 +25,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to sfproj files
             if (!projectInstance.FullPath.EndsWith(".sfproj", StringComparison.OrdinalIgnoreCase))
@@ -62,7 +62,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 var projectReferenceRootDir = projectReferenceItem.GetMetadataValue("RootDir");
                 var projectReferenceDirectory = projectReferenceItem.GetMetadataValue("Directory");
                 var serviceManifestFile = projectReferenceRootDir + projectReferenceDirectory + servicePackageRootFolder + Path.DirectorySeparatorChar + ServiceManifestFileName;
-                predictionReporter.ReportInputFile(serviceManifestFile);
+                predictionContext.ReportInputFile(serviceManifestFile);
             }
 
             // The FindServiceManifests task simply enumerates the directories in $(ApplicationPackageRootFolder) looking for ServiceManifest.xml files.
@@ -72,12 +72,12 @@ namespace Microsoft.Build.Prediction.Predictors
                 applicationPackageRootFolder = Path.Combine(projectInstance.Directory, applicationPackageRootFolder);
             }
 
-            foreach (string directory in predictionReporter.FileSystem.EnumerateDirectories(applicationPackageRootFolder))
+            foreach (string directory in predictionContext.FileSystem.EnumerateDirectories(applicationPackageRootFolder))
             {
                 string serviceManifestFile = Path.Combine(directory, ServiceManifestFileName);
-                if (predictionReporter.FileSystem.FileExists(serviceManifestFile))
+                if (predictionContext.FileSystem.FileExists(serviceManifestFile))
                 {
-                    predictionReporter.ReportInputFile(serviceManifestFile);
+                    predictionContext.ReportInputFile(serviceManifestFile);
                 }
             }
         }

@@ -118,12 +118,12 @@ namespace Microsoft.Build.Prediction.Tests
         public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance, MSBuildFileSystemBase fileSystem = null)
         {
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 projectInstance,
                 predictor.GetType().Name,
                 fileSystem);
-            predictor.PredictInputsAndOutputs(projectInstance, predictionReporter);
+            predictor.PredictInputsAndOutputs(projectInstance, predictionContext);
             return projectPredictionCollector.Predictions;
         }
 
@@ -132,12 +132,12 @@ namespace Microsoft.Build.Prediction.Tests
             var graph = new ProjectGraph(projectFile, _globalProperties, new ProjectCollection());
             var entryPointNode = graph.EntryPointNodes.Single();
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
-            var predictionReporter = new ProjectPredictionReporter(
+            var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
                 entryPointNode.ProjectInstance,
                 predictor.GetType().Name,
                 fileSystem);
-            predictor.PredictInputsAndOutputs(entryPointNode, predictionReporter);
+            predictor.PredictInputsAndOutputs(entryPointNode, predictionContext);
             return projectPredictionCollector.Predictions;
         }
 
