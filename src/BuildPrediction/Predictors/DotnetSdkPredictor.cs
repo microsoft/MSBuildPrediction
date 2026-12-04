@@ -23,7 +23,7 @@ public sealed class DotnetSdkPredictor : IProjectPredictor
     /// <inheritdoc/>
     public void PredictInputsAndOutputs(
         ProjectInstance projectInstance,
-        ProjectPredictionReporter predictionReporter)
+        ProjectPredictionContext predictionContext)
     {
         var usingMicrosoftNETSdk = projectInstance.GetPropertyValue(UsingMicrosoftNETSdkPropertyName);
         if (!usingMicrosoftNETSdk.Equals("true", StringComparison.OrdinalIgnoreCase))
@@ -31,7 +31,7 @@ public sealed class DotnetSdkPredictor : IProjectPredictor
             return;
         }
 
-        MSBuildFileSystemBase fileSystem = predictionReporter.FileSystem;
+        MSBuildFileSystemBase fileSystem = predictionContext.FileSystem;
         ConcurrentDictionary<string, bool> globalJsonExistenceCache = _globalJsonExistenceCaches.GetValue(fileSystem, static _ => new ConcurrentDictionary<string, bool>(PathComparer.Instance));
 
         // Microsoft.NET.Sdk reads global.json.
@@ -47,7 +47,7 @@ public sealed class DotnetSdkPredictor : IProjectPredictor
 
             if (globalJsonPathExists)
             {
-                predictionReporter.ReportInputFile(globalJsonPath);
+                predictionContext.ReportInputFile(globalJsonPath);
                 break;
             }
 

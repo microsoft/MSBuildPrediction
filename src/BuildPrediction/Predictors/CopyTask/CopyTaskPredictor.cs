@@ -29,7 +29,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         /// <inheritdoc />
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Determine the active Targets in this Project.
             var activeTargets = new Dictionary<string, ProjectTargetInstance>(StringComparer.OrdinalIgnoreCase);
@@ -59,7 +59,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
             // Then parse copy tasks for these targets.
             foreach (KeyValuePair<string, ProjectTargetInstance> target in activeTargets)
             {
-                ParseCopyTask(target.Value, projectInstance, predictionReporter);
+                ParseCopyTask(target.Value, projectInstance, predictionContext);
             }
         }
 
@@ -69,7 +69,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         private static void ParseCopyTask(
             ProjectTargetInstance target,
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Get all Copy tasks from targets.
             List<ProjectTaskInstance> tasks = target.Tasks
@@ -121,11 +121,11 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                         {
                             if (hasSourceFolders)
                             {
-                                predictionReporter.ReportInputDirectory(file);
+                                predictionContext.ReportInputDirectory(file);
                             }
                             else
                             {
-                                predictionReporter.ReportInputFile(file);
+                                predictionContext.ReportInputFile(file);
                             }
                         }
 
@@ -141,7 +141,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                              inputs.NumBatchExpressions == 1 && inputs.NumExpressions == 1) ||
                             (outputs.NumBatchExpressions == 0 && inputs.NumBatchExpressions == 0))
                         {
-                            ProcessOutputs(inputs.Paths, outputs.Paths, hasDestinationFolder, predictionReporter);
+                            ProcessOutputs(inputs.Paths, outputs.Paths, hasDestinationFolder, predictionContext);
                         }
                         else
                         {
@@ -160,12 +160,12 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
         /// The outputs specified in the DestinationFolder or DestinationFiles attribute on a copy task.
         /// </param>
         /// <param name="copyTaskSpecifiesDestinationFolder">True if the user has specified DestinationFolder.</param>
-        /// <param name="predictionReporter">A reporter to report predictions to.</param>
+        /// <param name="predictionContext">The context for this prediction, used to report predictions and to access the file system.</param>
         private static void ProcessOutputs(
             List<string> inputs,
             List<string> outputs,
             bool copyTaskSpecifiesDestinationFolder,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             for (int i = 0; i < inputs.Count; i++)
             {
@@ -200,7 +200,7 @@ namespace Microsoft.Build.Prediction.Predictors.CopyTask
                     predictedOutputDirectory = Path.GetDirectoryName(outputs[i]);
                 }
 
-                predictionReporter.ReportOutputDirectory(predictedOutputDirectory);
+                predictionContext.ReportOutputDirectory(predictedOutputDirectory);
             }
         }
 

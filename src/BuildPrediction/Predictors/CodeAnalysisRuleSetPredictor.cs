@@ -37,7 +37,7 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             string ruleSetPath = projectInstance.GetPropertyValue(CodeAnalysisRuleSetPropertyName);
             if (string.IsNullOrWhiteSpace(ruleSetPath))
@@ -51,7 +51,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 ? _emptyList
                 : ruleSetDirectoriesStr.SplitStringList();
 
-            MSBuildFileSystemBase fileSystem = predictionReporter.FileSystem;
+            MSBuildFileSystemBase fileSystem = predictionContext.FileSystem;
             ConcurrentDictionary<RuleSetCacheKey, HashSet<string>> cachedInputs = _cachedInputs.GetValue(fileSystem, static _ => new ConcurrentDictionary<RuleSetCacheKey, HashSet<string>>());
             HashSet<string> inputs = ParseRuleset(
                 fileSystem,
@@ -63,7 +63,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 isInCycle: false);
             foreach (string input in inputs)
             {
-                predictionReporter.ReportInputFile(input);
+                predictionContext.ReportInputFile(input);
             }
         }
 

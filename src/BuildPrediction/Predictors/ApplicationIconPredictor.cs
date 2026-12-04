@@ -15,12 +15,12 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             var assemblyOriginatorKeyFile = projectInstance.GetPropertyValue(ApplicationIconPropertyName);
             if (!string.IsNullOrEmpty(assemblyOriginatorKeyFile))
             {
-                predictionReporter.ReportInputFile(assemblyOriginatorKeyFile);
+                predictionContext.ReportInputFile(assemblyOriginatorKeyFile);
             }
         }
     }

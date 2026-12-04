@@ -28,7 +28,7 @@ public sealed class GeneratePublishDependencyFilePredictor : IProjectPredictor
     /// <inheritdoc/>
     public void PredictInputsAndOutputs(
         ProjectInstance projectInstance,
-        ProjectPredictionReporter predictionReporter)
+        ProjectPredictionContext predictionContext)
     {
         if (!projectInstance.GetPropertyValue(GenerateBuildDependencyFilePredictor.GenerateDependencyFilePropertyName).Equals("true", StringComparison.OrdinalIgnoreCase)
             || ShouldUseBuildDependencyFile(projectInstance)
@@ -40,7 +40,7 @@ public sealed class GeneratePublishDependencyFilePredictor : IProjectPredictor
         string projectAssetsFilePropertyName = projectInstance.GetPropertyValue(GenerateBuildDependencyFilePredictor.ProjectAssetsFilePropertyName);
         if (!string.IsNullOrEmpty(projectAssetsFilePropertyName))
         {
-            predictionReporter.ReportInputFile(projectAssetsFilePropertyName);
+            predictionContext.ReportInputFile(projectAssetsFilePropertyName);
         }
 
         string publishDepsFilePath = GetEffectivePublishDepsFilePath(projectInstance);
@@ -49,7 +49,7 @@ public sealed class GeneratePublishDependencyFilePredictor : IProjectPredictor
             : projectInstance.GetPropertyValue(IntermediateOutputPathPropertyName) + projectInstance.GetPropertyValue(ProjectDepsFileNamePropertyName);
         if (!string.IsNullOrEmpty(intermediateDepsFilePath))
         {
-            predictionReporter.ReportOutputFile(intermediateDepsFilePath);
+            predictionContext.ReportOutputFile(intermediateDepsFilePath);
         }
 
         // Note: GetCopyToPublishDirectoryItemsGraphPredictor will predict the final (published) location for the publish deps file since that's the target which does that copy.

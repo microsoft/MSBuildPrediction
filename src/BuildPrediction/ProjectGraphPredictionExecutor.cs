@@ -110,7 +110,7 @@ namespace Microsoft.Build.Prediction
             // Run the graph predictors
             for (var i = 0; i < projectGraphPredictors.Length; i++)
             {
-                var predictionReporter = new ProjectPredictionReporter(
+                var predictionContext = new ProjectPredictionContext(
                     projectPredictionCollector,
                     projectInstance,
                     projectGraphPredictors[i].TypeName,
@@ -118,7 +118,7 @@ namespace Microsoft.Build.Prediction
 
                 projectGraphPredictors[i].Value.PredictInputsAndOutputs(
                     projectGraphNode,
-                    predictionReporter);
+                    predictionContext);
             }
         }
     }

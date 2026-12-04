@@ -15,12 +15,12 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             string intermediateOutputPath = projectInstance.GetPropertyValue(IntermediateOutputPathMacro);
             if (!string.IsNullOrWhiteSpace(intermediateOutputPath))
             {
-                predictionReporter.ReportOutputDirectory(intermediateOutputPath);
+                predictionContext.ReportOutputDirectory(intermediateOutputPath);
             }
         }
     }

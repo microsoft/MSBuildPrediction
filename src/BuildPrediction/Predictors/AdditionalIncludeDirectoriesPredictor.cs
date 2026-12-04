@@ -25,7 +25,7 @@ namespace Microsoft.Build.Prediction.Predictors
         private static readonly char[] IncludePathsSeparator = { ';' };
 
         /// <inheritdoc />
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter reporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to vcxproj files
             if (!projectInstance.FullPath.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase))
@@ -36,13 +36,13 @@ namespace Microsoft.Build.Prediction.Predictors
             // AdditionalIncludeDirectories are commonly added via an ItemDefinitionGroup, so use a HashSet to dedupe the repeats.
             var reportedIncludes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            ReportInputsForItemType(reporter, projectInstance, ClCompileItemName, reportedIncludes);
-            ReportInputsForItemType(reporter, projectInstance, FxCompileItemName, reportedIncludes);
-            ReportInputsForItemType(reporter, projectInstance, MidlItemName, reportedIncludes);
-            ReportInputsForItemType(reporter, projectInstance, ResourceCompileItemName, reportedIncludes);
+            ReportInputsForItemType(predictionContext, projectInstance, ClCompileItemName, reportedIncludes);
+            ReportInputsForItemType(predictionContext, projectInstance, FxCompileItemName, reportedIncludes);
+            ReportInputsForItemType(predictionContext, projectInstance, MidlItemName, reportedIncludes);
+            ReportInputsForItemType(predictionContext, projectInstance, ResourceCompileItemName, reportedIncludes);
         }
 
-        private void ReportInputsForItemType(ProjectPredictionReporter reporter, ProjectInstance projectInstance, string itemType, HashSet<string> reportedIncludes)
+        private void ReportInputsForItemType(ProjectPredictionContext predictionContext, ProjectInstance projectInstance, string itemType, HashSet<string> reportedIncludes)
         {
             ICollection<ProjectItemInstance> items = projectInstance.GetItems(itemType);
             if (items.Count == 0)
@@ -64,7 +64,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     string trimmedDirectory = directory.Trim();
                     if (!string.IsNullOrEmpty(trimmedDirectory) && reportedIncludes.Add(trimmedDirectory))
                     {
-                        reporter.ReportInputDirectory(trimmedDirectory);
+                        predictionContext.ReportInputDirectory(trimmedDirectory);
                     }
                 }
             }

@@ -18,7 +18,7 @@ public sealed class GenerateBuildDependencyFilePredictor : IProjectPredictor
     /// <inheritdoc/>
     public void PredictInputsAndOutputs(
         ProjectInstance projectInstance,
-        ProjectPredictionReporter predictionReporter)
+        ProjectPredictionContext predictionContext)
     {
         if (!projectInstance.GetPropertyValue(GenerateDependencyFilePropertyName).Equals("true", StringComparison.OrdinalIgnoreCase))
         {
@@ -28,13 +28,13 @@ public sealed class GenerateBuildDependencyFilePredictor : IProjectPredictor
         string projectAssetsFilePropertyName = projectInstance.GetPropertyValue(ProjectAssetsFilePropertyName);
         if (!string.IsNullOrEmpty(projectAssetsFilePropertyName))
         {
-            predictionReporter.ReportInputFile(projectAssetsFilePropertyName);
+            predictionContext.ReportInputFile(projectAssetsFilePropertyName);
         }
 
         string projectDepsFilePath = projectInstance.GetPropertyValue(ProjectDepsFilePathPropertyName);
         if (!string.IsNullOrEmpty(projectDepsFilePath))
         {
-            predictionReporter.ReportOutputFile(projectDepsFilePath);
+            predictionContext.ReportOutputFile(projectDepsFilePath);
         }
     }
 }

@@ -20,7 +20,7 @@ public sealed class GenerateRuntimeConfigurationFilesPredictor : IProjectPredict
     /// <inheritdoc/>
     public void PredictInputsAndOutputs(
         ProjectInstance projectInstance,
-        ProjectPredictionReporter predictionReporter)
+        ProjectPredictionContext predictionContext)
     {
         if (!projectInstance.GetPropertyValue(GenerateRuntimeConfigurationFilesPropertyName).Equals("true", StringComparison.OrdinalIgnoreCase))
         {
@@ -31,22 +31,22 @@ public sealed class GenerateRuntimeConfigurationFilesPredictor : IProjectPredict
         if (!string.IsNullOrEmpty(userRuntimeConfig))
         {
             string userRuntimeConfigFullPath = Path.Combine(projectInstance.Directory, userRuntimeConfig);
-            if (predictionReporter.FileSystem.FileExists(userRuntimeConfigFullPath))
+            if (predictionContext.FileSystem.FileExists(userRuntimeConfigFullPath))
             {
-                predictionReporter.ReportInputFile(userRuntimeConfigFullPath);
+                predictionContext.ReportInputFile(userRuntimeConfigFullPath);
             }
         }
 
         string projectRuntimeConfigFilePath = projectInstance.GetPropertyValue(ProjectRuntimeConfigFilePathPropertyName);
         if (!string.IsNullOrEmpty(projectRuntimeConfigFilePath))
         {
-            predictionReporter.ReportOutputFile(projectRuntimeConfigFilePath);
+            predictionContext.ReportOutputFile(projectRuntimeConfigFilePath);
         }
 
         string projectRuntimeConfigDevFilePath = projectInstance.GetPropertyValue(ProjectRuntimeConfigDevFilePathPropertyName);
         if (!string.IsNullOrEmpty(projectRuntimeConfigDevFilePath))
         {
-            predictionReporter.ReportOutputFile(projectRuntimeConfigDevFilePath);
+            predictionContext.ReportOutputFile(projectRuntimeConfigDevFilePath);
         }
     }
 }

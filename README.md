@@ -80,7 +80,7 @@ var options = new ProjectPredictionOptions { FileSystem = myFileSystem };
 var predictionExecutor = new ProjectGraphPredictionExecutor(ProjectPredictors.AllProjectGraphPredictors, ProjectPredictors.AllProjectPredictors, options);
 ```
 
-Custom predictors should use `ProjectPredictionReporter.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option.
+Custom predictors should use `ProjectPredictionContext.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option.
 
 ## Design
 See [Design](documentation/design.md).

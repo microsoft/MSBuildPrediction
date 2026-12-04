@@ -17,7 +17,7 @@ namespace Microsoft.Build.Prediction.Predictors
         internal const string ServicePackageRootFolderPropertyName = "ServicePackageRootFolder";
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
         {
             ProjectInstance projectInstance = projectGraphNode.ProjectInstance;
 
@@ -54,21 +54,21 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Add files from none and content items under the package root path.
                 // This is basically the same as the directory enumeration below, but there are some slight differences, so emulating
                 // the odd behavior of GetPackageRootFiles is preferable to potentially being wrong.
-                AddPackageRootFilesFromItems(projectReference.ProjectInstance.GetItems(NoneItemsPredictor.NoneItemName), projectFolder, fullPackageRootPath, predictionReporter);
-                AddPackageRootFilesFromItems(projectReference.ProjectInstance.GetItems(ContentItemsPredictor.ContentItemName), projectFolder, fullPackageRootPath, predictionReporter);
+                AddPackageRootFilesFromItems(projectReference.ProjectInstance.GetItems(NoneItemsPredictor.NoneItemName), projectFolder, fullPackageRootPath, predictionContext);
+                AddPackageRootFilesFromItems(projectReference.ProjectInstance.GetItems(ContentItemsPredictor.ContentItemName), projectFolder, fullPackageRootPath, predictionContext);
 
                 // Add files under the package root path.
-                if (predictionReporter.FileSystem.DirectoryExists(fullPackageRootPath))
+                if (predictionContext.FileSystem.DirectoryExists(fullPackageRootPath))
                 {
-                    foreach (string packageRootFileInFileSystem in predictionReporter.FileSystem.EnumerateFiles(fullPackageRootPath, "*", SearchOption.AllDirectories))
+                    foreach (string packageRootFileInFileSystem in predictionContext.FileSystem.EnumerateFiles(fullPackageRootPath, "*", SearchOption.AllDirectories))
                     {
-                        predictionReporter.ReportInputFile(packageRootFileInFileSystem);
+                        predictionContext.ReportInputFile(packageRootFileInFileSystem);
                     }
                 }
             }
         }
 
-        private void AddPackageRootFilesFromItems(ICollection<ProjectItemInstance> items, string projectFolder, string packageRootPath, ProjectPredictionReporter predictionReporter)
+        private void AddPackageRootFilesFromItems(ICollection<ProjectItemInstance> items, string projectFolder, string packageRootPath, ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in items)
             {
@@ -84,7 +84,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string packageFileFullPath = Path.GetFullPath(Path.Combine(projectFolder, relativePath));
                 if (packageFileFullPath.StartsWith(packageRootPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    predictionReporter.ReportInputFile(packageFileFullPath);
+                    predictionContext.ReportInputFile(packageFileFullPath);
                     continue;
                 }
 
@@ -95,7 +95,7 @@ namespace Microsoft.Build.Prediction.Predictors
                     string linkFullPath = Path.GetFullPath(Path.Combine(projectFolder, linkMetadata));
                     if (linkFullPath.StartsWith(packageRootPath, StringComparison.OrdinalIgnoreCase))
                     {
-                        predictionReporter.ReportInputFile(packageFileFullPath);
+                        predictionContext.ReportInputFile(packageFileFullPath);
                         continue;
                     }
                 }

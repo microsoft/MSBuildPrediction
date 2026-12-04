@@ -37,7 +37,7 @@ namespace Microsoft.Build.Prediction.Predictors
         };
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // This predictor only applies when StyleCop exists and is enabled.
             if (!projectInstance.Targets.ContainsKey(StyleCopTargetName)
@@ -49,12 +49,12 @@ namespace Microsoft.Build.Prediction.Predictors
             // Find the StyleCop settings file as an input. If the override settings file is specified and valid,
             // it's used. Else fall back to finding the project settings file. Note that the validation or lack thereof
             // mimics what StyleCop actually does.
-            string styleCopSettingsFile = TryGetOverrideSettingsFile(predictionReporter.FileSystem, projectInstance, out string styleCopOverrideSettingsFile)
+            string styleCopSettingsFile = TryGetOverrideSettingsFile(predictionContext.FileSystem, projectInstance, out string styleCopOverrideSettingsFile)
                 ? styleCopOverrideSettingsFile
-                : GetProjectSettingsFile(predictionReporter.FileSystem, projectInstance.Directory);
+                : GetProjectSettingsFile(predictionContext.FileSystem, projectInstance.Directory);
             if (!string.IsNullOrEmpty(styleCopSettingsFile))
             {
-                predictionReporter.ReportInputFile(styleCopSettingsFile);
+                predictionContext.ReportInputFile(styleCopSettingsFile);
             }
 
             // For Completeness we should consider Compile items as well since they're passed to StyleCop, but in practice another predictor will take care of that.
@@ -64,9 +64,9 @@ namespace Microsoft.Build.Prediction.Predictors
             {
                 string addinPath = item.GetMetadataValue("FullPath");
                 string expandedAddinPath = Environment.ExpandEnvironmentVariables(addinPath);
-                if (predictionReporter.FileSystem.DirectoryExists(expandedAddinPath))
+                if (predictionContext.FileSystem.DirectoryExists(expandedAddinPath))
                 {
-                    predictionReporter.ReportInputDirectory(expandedAddinPath);
+                    predictionContext.ReportInputDirectory(expandedAddinPath);
                 }
             }
 
@@ -74,7 +74,7 @@ namespace Microsoft.Build.Prediction.Predictors
             string styleCopOutputFile = projectInstance.GetPropertyValue(StyleCopOutputFilePropertyName);
             if (!string.IsNullOrEmpty(styleCopOutputFile))
             {
-                predictionReporter.ReportOutputFile(styleCopOutputFile);
+                predictionContext.ReportOutputFile(styleCopOutputFile);
             }
 
             // When StyleCopCacheResults is true, a StyleCop.Cache file is written adjacent to the project.

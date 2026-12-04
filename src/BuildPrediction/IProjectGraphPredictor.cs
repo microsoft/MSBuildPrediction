@@ -25,12 +25,12 @@ namespace Microsoft.Build.Prediction
         /// and idempotent fashion.
         /// </summary>
         /// <param name="projectGraphNode">A <see cref="ProjectGraphNode"/> to use for predictions.</param>
-        /// <param name="predictionReporter">A reporter to report predictions to.</param>
+        /// <param name="predictionContext">The context for this prediction, used to report predictions and to access the file system.</param>
         /// <remarks>
         /// Non-async since this should not require I/O, just CPU when examining the Project.
         /// </remarks>
         void PredictInputsAndOutputs(
             ProjectGraphNode projectGraphNode,
-            ProjectPredictionReporter predictionReporter);
+            ProjectPredictionContext predictionContext);
     }
 }

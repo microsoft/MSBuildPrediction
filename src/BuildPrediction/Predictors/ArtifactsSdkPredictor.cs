@@ -43,7 +43,7 @@ namespace Microsoft.Build.Prediction.Predictors
         private static readonly char[] DirectorySeparatorChars = { Path.DirectorySeparatorChar };
 
         /// <inheritdoc/>
-        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionReporter predictionReporter)
+        public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
         {
             // This predictor only applies to projects using the Microsoft.Build.Artifacts Sdk.
             var usingMicrosoftArtifactsSdk = projectInstance.GetPropertyValue(UsingMicrosoftArtifactsSdkPropertyName);
@@ -60,11 +60,11 @@ namespace Microsoft.Build.Prediction.Predictors
             }
 
             // The Sdk allows both Artifacts and Robocopy items
-            ProcessItems(projectInstance.GetItems(ArtifactsItemName), predictionReporter);
-            ProcessItems(projectInstance.GetItems(RobocopyItemName), predictionReporter);
+            ProcessItems(projectInstance.GetItems(ArtifactsItemName), predictionContext);
+            ProcessItems(projectInstance.GetItems(RobocopyItemName), predictionContext);
         }
 
-        private static void ProcessItems(ICollection<ProjectItemInstance> items, ProjectPredictionReporter predictionReporter)
+        private static void ProcessItems(ICollection<ProjectItemInstance> items, ProjectPredictionContext predictionContext)
         {
             foreach (ProjectItemInstance item in items)
             {
@@ -80,12 +80,12 @@ namespace Microsoft.Build.Prediction.Predictors
                 // Make absolute
                 source = Path.GetFullPath(Path.Combine(item.Project.Directory, source)).TrimEnd(DirectorySeparatorChars);
 
-                if (predictionReporter.FileSystem.FileExists(source))
+                if (predictionContext.FileSystem.FileExists(source))
                 {
                     // If the source is a known file, we can easily predict the inputs and outputs
-                    ProcessFile(source, Path.GetFileName(source), destinationFolders, null, predictionReporter);
+                    ProcessFile(source, Path.GetFileName(source), destinationFolders, null, predictionContext);
                 }
-                else if (predictionReporter.FileSystem.DirectoryExists(source))
+                else if (predictionContext.FileSystem.DirectoryExists(source))
                 {
                     // If the source is a known directory, we can use the rest of the metadata to do a precise prediction.
                     var matcher = new Matcher(item, source);
@@ -100,7 +100,7 @@ namespace Microsoft.Build.Prediction.Predictors
                         source,
                         destinationFolders,
                         null,
-                        predictionReporter);
+                        predictionContext);
                 }
                 else
                 {
@@ -114,16 +114,16 @@ namespace Microsoft.Build.Prediction.Predictors
                     if (isProbablyDirectory)
                     {
                         // We don't know anything about the file which might be copied, so just predict the source and destination directories
-                        predictionReporter.ReportInputDirectory(source);
+                        predictionContext.ReportInputDirectory(source);
 
                         foreach (string destination in destinationFolders)
                         {
-                            predictionReporter.ReportOutputDirectory(destination);
+                            predictionContext.ReportOutputDirectory(destination);
                         }
                     }
                     else
                     {
-                        ProcessFile(source, Path.GetFileName(source), destinationFolders, null, predictionReporter);
+                        ProcessFile(source, Path.GetFileName(source), destinationFolders, null, predictionContext);
                     }
                 }
             }
@@ -134,10 +134,10 @@ namespace Microsoft.Build.Prediction.Predictors
             string fileName,
             string[] destinationFolders,
             string destinationSubDirectory,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // Inputs
-            predictionReporter.ReportInputFile(sourceFile);
+            predictionContext.ReportInputFile(sourceFile);
 
             // Outputs
             foreach (string destination in destinationFolders)
@@ -145,7 +145,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string destinationFile = !string.IsNullOrEmpty(destinationSubDirectory)
                     ? Path.Combine(destination, destinationSubDirectory, fileName)
                     : Path.Combine(destination, fileName);
-                predictionReporter.ReportOutputFile(destinationFile);
+                predictionContext.ReportOutputFile(destinationFile);
             }
         }
 
@@ -156,14 +156,14 @@ namespace Microsoft.Build.Prediction.Predictors
             string sourceDirectory,
             string[] destinationFolders,
             string destinationSubDirectory,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // The search pattern may have a directory in it, so ensure that exists before trying to enumerate it.
             bool enumerateFiles = true;
             if (searchPattern.Contains(Path.DirectorySeparatorChar))
             {
                 string effectiveSourceDirectory = Path.GetDirectoryName(Path.Combine(sourceDirectory, searchPattern));
-                if (!predictionReporter.FileSystem.DirectoryExists(effectiveSourceDirectory))
+                if (!predictionContext.FileSystem.DirectoryExists(effectiveSourceDirectory))
                 {
                     enumerateFiles = false;
                 }
@@ -171,12 +171,12 @@ namespace Microsoft.Build.Prediction.Predictors
 
             if (enumerateFiles)
             {
-                foreach (string sourceFile in predictionReporter.FileSystem.EnumerateFiles(sourceDirectory, searchPattern))
+                foreach (string sourceFile in predictionContext.FileSystem.EnumerateFiles(sourceDirectory, searchPattern))
                 {
                     string fileName = sourceFile.Substring(sourceDirectory.Length + 1);
                     if (matcher.IsMatch(fileName, destinationSubDirectory, isFile: true))
                     {
-                        ProcessFile(sourceFile, fileName, destinationFolders, destinationSubDirectory, predictionReporter);
+                        ProcessFile(sourceFile, fileName, destinationFolders, destinationSubDirectory, predictionContext);
                     }
                 }
             }
@@ -184,7 +184,7 @@ namespace Microsoft.Build.Prediction.Predictors
             // Doing recursion manually so we can consider DirExcludes
             if (isRecursive)
             {
-                foreach (string childSourceDirectory in predictionReporter.FileSystem.EnumerateDirectories(sourceDirectory))
+                foreach (string childSourceDirectory in predictionContext.FileSystem.EnumerateDirectories(sourceDirectory))
                 {
                     string childSourceName = Path.GetFileName(childSourceDirectory);
                     string childDestinationSubDirectory = !string.IsNullOrEmpty(destinationSubDirectory)
@@ -199,7 +199,7 @@ namespace Microsoft.Build.Prediction.Predictors
                             childSourceDirectory,
                             destinationFolders,
                             childDestinationSubDirectory,
-                            predictionReporter);
+                            predictionContext);
                     }
                 }
             }

@@ -13,12 +13,12 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
-            predictionReporter.ReportInputFile(projectInstance.FullPath);
+            predictionContext.ReportInputFile(projectInstance.FullPath);
             foreach (string importPath in projectInstance.ImportPaths)
             {
-                predictionReporter.ReportInputFile(importPath);
+                predictionContext.ReportInputFile(importPath);
             }
         }
     }

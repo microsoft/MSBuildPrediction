@@ -17,12 +17,12 @@ namespace Microsoft.Build.Prediction.Predictors
         /// <inheritdoc/>
         public void PredictInputsAndOutputs(
             ProjectInstance projectInstance,
-            ProjectPredictionReporter predictionReporter)
+            ProjectPredictionContext predictionContext)
         {
             // The compiled ref assembly as output directly from the compiler.
             foreach (ProjectItemInstance item in projectInstance.GetItems(IntermediateRefAssemblyItemName))
             {
-                predictionReporter.ReportOutputFile(item.EvaluatedInclude);
+                predictionContext.ReportOutputFile(item.EvaluatedInclude);
             }
 
             // CopyFilesToOutputDirectory copies @(IntermediateRefAssembly) items to the output directory.
@@ -30,7 +30,7 @@ namespace Microsoft.Build.Prediction.Predictors
             string targetRefPath = projectInstance.GetPropertyValue(TargetRefPathPropertyName);
             if (!string.IsNullOrWhiteSpace(targetRefPath))
             {
-                predictionReporter.ReportOutputFile(targetRefPath);
+                predictionContext.ReportOutputFile(targetRefPath);
             }
         }
     }
