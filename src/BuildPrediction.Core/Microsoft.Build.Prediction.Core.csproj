@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>Microsoft.Build.Prediction</RootNamespace>
+    <!-- Core has no MSBuild dependency, so hosts that evaluate projects themselves (including Native AOT ones) can run the predictors. -->
+    <IsAotCompatible Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'">true</IsAotCompatible>
+  </PropertyGroup>
+  <!-- Packaging -->
+  <PropertyGroup>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <Title>MSBuild Prediction Core</Title>
+    <Description>Predictors of the inputs and outputs of MSBuild projects, over an abstraction of evaluated projects. Use Microsoft.Build.Prediction to run them on MSBuild's evaluation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.HashCode" Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' " />
+    <PackageReference Include="System.Text.Json" Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' " />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Predictors must access the file system through ProjectPredictionContext.FileSystem. -->
+  <ItemGroup>
+    <AdditionalFiles Include="BannedSymbols.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Microsoft.Build.Prediction" Key="002400000480000094000000060200000024000052534131000400000100010007d1fa57c4aed9f0a32e84aa0faefd0de9e8fd6aec8f87fb03766c834c99921eb23be79ad9d5dcc1dd9ad236132102900b723cf980957fc4e177108fc607774f29e8320e92ea05ece4e821c0a5efe8f1645c4c0c93c1ab99285d622caa652c1dfad63d745d6f2de5f17e5eaf0fc4963d261c8a12436518206dc093344d5ad293" />
+    <InternalsVisibleTo Include="Microsoft.Build.Prediction.Tests" Key="002400000480000094000000060200000024000052534131000400000100010007d1fa57c4aed9f0a32e84aa0faefd0de9e8fd6aec8f87fb03766c834c99921eb23be79ad9d5dcc1dd9ad236132102900b723cf980957fc4e177108fc607774f29e8320e92ea05ece4e821c0a5efe8f1645c4c0c93c1ab99285d622caa652c1dfad63d745d6f2de5f17e5eaf0fc4963d261c8a12436518206dc093344d5ad293" />
+  </ItemGroup>
+
+  <!-- Signing -->
+  <ItemGroup>
+    <FilesToSign Include="$(TargetPath)" Authenticode="Microsoft400" StrongName="StrongName" />
+  </ItemGroup>
+</Project>

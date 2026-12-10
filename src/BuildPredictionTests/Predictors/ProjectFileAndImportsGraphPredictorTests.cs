@@ -1,12 +1,12 @@
-﻿// Copyright (c) Microsoft. All rights reserved.
+// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
-using Microsoft.Build.Execution;
 using Microsoft.Build.Graph;
 using Microsoft.Build.Prediction.Predictors;
 using Xunit;
@@ -102,11 +102,12 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
 
             using var projectCollection = new ProjectCollection();
             var graph = new ProjectGraph(projectFile, null, projectCollection);
-            ProjectGraphNode entryPoint = Assert.Single(graph.EntryPointNodes);
-            var collector = new RecordingPredictionCollector(entryPoint.ProjectInstance);
+            ProjectGraphNode entryPointNode = Assert.Single(graph.EntryPointNodes);
+            IPredictionGraphNode entryPoint = graph.ToPredictionGraph().Single(node => node.GetProjectGraphNode() == entryPointNode);
+            var collector = new RecordingPredictionCollector(entryPoint.Project);
             var predictionContext = new ProjectPredictionContext(
                 collector,
-                entryPoint.ProjectInstance,
+                entryPoint.Project,
                 nameof(ProjectFileAndImportsGraphPredictor));
 
             new ProjectFileAndImportsGraphPredictor().PredictInputsAndOutputs(entryPoint, predictionContext);
@@ -143,33 +144,33 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
 
         private sealed class RecordingPredictionCollector : IProjectPredictionCollector
         {
-            private readonly ProjectInstance _projectInstance;
+            private readonly IPredictionProject _projectInstance;
 
-            public RecordingPredictionCollector(ProjectInstance projectInstance)
+            public RecordingPredictionCollector(IPredictionProject projectInstance)
             {
                 _projectInstance = projectInstance;
             }
 
             internal List<string> InputFiles { get; } = new List<string>();
 
-            public void AddInputFile(string path, ProjectInstance projectInstance, string predictorName)
+            public void AddInputFile(string path, IPredictionProject projectInstance, string predictorName)
             {
                 Assert.Same(_projectInstance, projectInstance);
                 Assert.Equal(nameof(ProjectFileAndImportsGraphPredictor), predictorName);
                 InputFiles.Add(path);
             }
 
-            public void AddInputDirectory(string path, ProjectInstance projectInstance, string predictorName)
+            public void AddInputDirectory(string path, IPredictionProject projectInstance, string predictorName)
             {
                 throw new InvalidOperationException("Unexpected input directory prediction.");
             }
 
-            public void AddOutputFile(string path, ProjectInstance projectInstance, string predictorName)
+            public void AddOutputFile(string path, IPredictionProject projectInstance, string predictorName)
             {
                 throw new InvalidOperationException("Unexpected output file prediction.");
             }
 
-            public void AddOutputDirectory(string path, ProjectInstance projectInstance, string predictorName)
+            public void AddOutputDirectory(string path, IPredictionProject projectInstance, string predictorName)
             {
                 throw new InvalidOperationException("Unexpected output directory prediction.");
             }

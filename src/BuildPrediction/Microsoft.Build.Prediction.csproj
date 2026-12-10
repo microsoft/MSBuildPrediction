@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net472;net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
@@ -9,16 +9,12 @@
     <Description>A library to predict inputs and outputs of MSBuild projects</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Bcl.HashCode" Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' " />
+    <ProjectReference Include="..\BuildPrediction.Core\Microsoft.Build.Prediction.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Build" />
     <PackageReference Include="Microsoft.Build.Framework" />
     <PackageReference Include="Microsoft.Build.Utilities.Core" />
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-  </ItemGroup>
-
-  <!-- Predictors must access the file system through ProjectPredictionContext.FileSystem. -->
-  <ItemGroup>
-    <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
   <ItemGroup>

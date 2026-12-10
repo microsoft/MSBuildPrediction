@@ -3,7 +3,11 @@
 [![NuGet downloads](https://img.shields.io/nuget/dt/Microsoft.Build.Prediction.svg)](https://nuget.org/packages/Microsoft.Build.Prediction)
 [![Build Status](https://dev.azure.com/ms/BuildXL/_apis/build/status/microsoft.MSBuildPrediction-CI?branchName=main)](https://dev.azure.com/ms/BuildXL/_build/latest?definitionId=154&branchName=main)
 
-This library runs predictors against evaluated MSBuild [ProjectInstance]([https://docs.microsoft.com/en-us/dotnet/api/microsoft.build.execution.projectinstance]) to predict file and directory inputs that will be read, and output directories that will be written, by the project.
+This library runs predictors against evaluated MSBuild projects to predict file and directory inputs that will be read, and output directories that will be written, by the project.
+
+It comes in two packages:
+* `Microsoft.Build.Prediction.Core` contains the predictors and the logic to run them. Predictors see an evaluated project through a small abstraction (`IPredictionProject`, `IPredictionItem`, `IPredictionTarget`, `IPredictionTask`, `IPredictionGraphNode` and `PredictionFileSystem`), so it has no dependency on MSBuild and supports Native AOT. Hosts with their own evaluator implement the abstraction.
+* `Microsoft.Build.Prediction` runs the predictors on MSBuild's evaluation: [ProjectInstance](https://docs.microsoft.com/en-us/dotnet/api/microsoft.build.execution.projectinstance)s and `ProjectGraph`s.
 
 Predictors are implementations of the `IProjectPredictor` interface. Execution logic in this library applies the predictors in parallel to a given Project. The library aggregates results from all predictors into a final set of predicted inputs and outputs for a Project.
 
@@ -73,14 +77,34 @@ Parallel.ForEach(
 ```
 
 ### File system access
-Predictors check for, enumerate, and read files. By default they use the physical file system. To observe or virtualize that access, for example to record every file a prediction depended on, pass an `MSBuildFileSystemBase` in `ProjectPredictionOptions.FileSystem`. It can be the same instance passed to `EvaluationContext.Create`. It must be thread-safe, since predictors run in parallel.
+Predictors check for, enumerate, and read files. By default they use the physical file system. To observe or virtualize that access, for example to record every file a prediction depended on, pass a `PredictionFileSystem` in `ProjectPredictionOptions.FileSystem`. With MSBuild, `MSBuildPredictionFileSystem` wraps an `MSBuildFileSystemBase`, such as the one passed to `EvaluationContext.Create`. It must be thread-safe, since predictors run in parallel.
 
 ```cs
-var options = new ProjectPredictionOptions { FileSystem = myFileSystem };
+var options = new ProjectPredictionOptions { FileSystem = new MSBuildPredictionFileSystem(myFileSystem) };
 var predictionExecutor = new ProjectGraphPredictionExecutor(ProjectPredictors.AllProjectGraphPredictors, ProjectPredictors.AllProjectPredictors, options);
 ```
 
 Custom predictors should use `ProjectPredictionContext.FileSystem` rather than `System.IO.File` or `System.IO.Directory` so that they honor this option. MSBuild evaluates conditions with `ProjectInstance.EvaluateCondition` against the physical file system, so when predictors evaluate a target or task condition, the paths its `Exists()` functions check are also checked through this file system (whether or not the condition reaches them). Other file access during MSBuild expansion, such as property functions that read files, isn't reported.
+
+### Running predictors without MSBuild
+A host that evaluates projects itself implements `IPredictionProject` (and `IPredictionItem`, `IPredictionTarget` and `IPredictionTask`) over its evaluation, and `IPredictionGraphNode` over its project graph, then runs the same executors:
+
+```cs
+IPredictionProject project = /* The host's evaluated project */;
+var predictionExecutor = new ProjectPredictionExecutor(ProjectPredictors.AllProjectPredictors);
+ProjectPredictions predictions = predictionExecutor.PredictInputsAndOutputs(project);
+
+IReadOnlyCollection<IPredictionGraphNode> graph = /* The host's project graph */;
+var graphExecutor = new ProjectGraphPredictionExecutor(ProjectPredictors.AllProjectGraphPredictors, ProjectPredictors.AllProjectPredictors);
+ProjectGraphPredictions graphPredictions = graphExecutor.PredictInputsAndOutputs(graph);
+```
+
+### Upgrading from 1.x
+Predictors, collectors and file systems use the abstraction rather than MSBuild types:
+* `IProjectPredictor.PredictInputsAndOutputs` takes an `IPredictionProject`, `IProjectGraphPredictor.PredictInputsAndOutputs` an `IPredictionGraphNode`, and `IProjectPredictionCollector` methods an `IPredictionProject`. With MSBuild, `GetProjectInstance()` and `GetProjectGraphNode()` return the underlying `ProjectInstance` and `ProjectGraphNode`, so a custom predictor or collector can keep its logic.
+* `ProjectPredictionOptions.FileSystem` is a `PredictionFileSystem`; wrap an `MSBuildFileSystemBase` in `MSBuildPredictionFileSystem`.
+* `ProjectGraphPredictions.PredictionsPerNode` is keyed by `IPredictionGraphNode`; use `GetProjectGraphNode()` to find a node's `ProjectGraphNode`.
+* `PredictInputsAndOutputs(ProjectInstance)` and `PredictInputsAndOutputs(ProjectGraph)` are extension methods in the `Microsoft.Build.Prediction` package, so calls to them don't change.
 
 ## Design
 See [Design](documentation/design.md).

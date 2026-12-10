@@ -9,7 +9,6 @@ using System.Linq;
 using System.Threading;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
-using Microsoft.Build.Execution;
 using Microsoft.Build.Graph;
 using Xunit;
 
@@ -399,9 +398,9 @@ namespace Microsoft.Build.Prediction.Tests
         private ProjectPredictions GetPredictionsForProject(ProjectGraphPredictions graphPredictions, string projectName)
         {
             string expectedFullPath = Path.Combine(_rootDir, projectName, projectName + ".proj");
-            foreach (KeyValuePair<ProjectGraphNode, ProjectPredictions> pair in graphPredictions.PredictionsPerNode)
+            foreach (KeyValuePair<IPredictionGraphNode, ProjectPredictions> pair in graphPredictions.PredictionsPerNode)
             {
-                if (pair.Key.ProjectInstance.FullPath.Equals(expectedFullPath, StringComparison.OrdinalIgnoreCase))
+                if (pair.Key.Project.FullPath.Equals(expectedFullPath, StringComparison.OrdinalIgnoreCase))
                 {
                     return pair.Value;
                 }
@@ -415,7 +414,7 @@ namespace Microsoft.Build.Prediction.Tests
             Assert.Equal(projectGraph.ProjectNodes.Count, graphPredictions.PredictionsPerNode.Count);
             foreach (ProjectGraphNode node in projectGraph.ProjectNodes)
             {
-                Assert.True(graphPredictions.PredictionsPerNode.ContainsKey(node));
+                Assert.Contains(graphPredictions.PredictionsPerNode.Keys, predictionNode => predictionNode.GetProjectGraphNode() == node);
             }
         }
 
@@ -438,11 +437,11 @@ namespace Microsoft.Build.Prediction.Tests
                 _outputDirectories = outputDirectories ?? Array.Empty<string>();
             }
 
-            public void PredictInputsAndOutputs(ProjectGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
+            public void PredictInputsAndOutputs(IPredictionGraphNode projectGraphNode, ProjectPredictionContext predictionContext)
             {
-                foreach (ProjectGraphNode dependency in projectGraphNode.ProjectReferences)
+                foreach (IPredictionGraphNode dependency in projectGraphNode.ProjectReferences)
                 {
-                    var dependencyDir = dependency.ProjectInstance.Directory;
+                    var dependencyDir = dependency.Project.Directory;
 
                     foreach (string item in _inputFiles)
                     {
@@ -487,7 +486,7 @@ namespace Microsoft.Build.Prediction.Tests
             }
 
             public void PredictInputsAndOutputs(
-                ProjectInstance projectInstance,
+                IPredictionProject projectInstance,
                 ProjectPredictionContext predictionContext)
             {
                 foreach (var item in _inputFiles)
@@ -557,7 +556,7 @@ namespace Microsoft.Build.Prediction.Tests
 
             public IReadOnlyCollection<string> StartedProjects => _startedProjects;
 
-            public void PredictInputsAndOutputs(ProjectInstance projectInstance, ProjectPredictionContext predictionContext)
+            public void PredictInputsAndOutputs(IPredictionProject projectInstance, ProjectPredictionContext predictionContext)
             {
                 _startedProjects.Enqueue(Path.GetFileNameWithoutExtension(projectInstance.FullPath));
                 if (Interlocked.Increment(ref _startedCount) <= _firstBatchSize)

@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft. All rights reserved.
+// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -38,7 +38,7 @@ namespace Microsoft.Build.Prediction.Tests
             var fileSystem = new VirtualFileSystem().AddFile(Path.Combine(_rootDir, @"src\header.h"));
             var executor = new ProjectPredictionExecutor(
                 new IProjectPredictor[] { new ClIncludeItemsPredictor() },
-                new ProjectPredictionOptions { FileSystem = fileSystem });
+                new ProjectPredictionOptions { FileSystem = fileSystem.ToPredictionFileSystem() });
 
             executor.PredictInputsAndOutputs(projectInstance)
                 .AssertPredictions(
@@ -68,11 +68,11 @@ namespace Microsoft.Build.Prediction.Tests
             var executor = new ProjectGraphPredictionExecutor(
                 new IProjectGraphPredictor[] { new ServiceFabricPackageRootFilesGraphPredictor() },
                 new IProjectPredictor[] { new DotnetSdkPredictor() },
-                new ProjectPredictionOptions { FileSystem = fileSystem });
+                new ProjectPredictionOptions { FileSystem = fileSystem.ToPredictionFileSystem() });
 
             var projectGraph = new ProjectGraph(applicationProject.FullPath, new ProjectCollection());
             ProjectGraphNode applicationNode = projectGraph.EntryPointNodes.Single();
-            executor.PredictInputsAndOutputs(projectGraph).PredictionsPerNode[applicationNode]
+            executor.PredictInputsAndOutputs(projectGraph).PredictionsPerNode.Single(pair => pair.Key.GetProjectGraphNode() == applicationNode).Value
                 .AssertPredictions(
                     _rootDir,
                     new[]

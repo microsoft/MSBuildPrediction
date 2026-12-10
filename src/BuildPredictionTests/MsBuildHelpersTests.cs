@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft. All rights reserved.
+// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -27,7 +27,7 @@ namespace Microsoft.Build.Prediction.Tests
             }
 
             ProjectInstance projectInstance = TestHelpers.CreateProjectInstanceFromRootElement(projectRootElement);
-            ProjectItemInstance itemInstance = projectInstance.GetItems("Foo").Single();
+            IPredictionItem itemInstance = projectInstance.ToPredictionProject().GetItems("Foo").Single();
 
             Assert.Equal(expectedResult, itemInstance.ShouldCopyToOutputDirectory());
         }
@@ -48,7 +48,7 @@ namespace Microsoft.Build.Prediction.Tests
             }
 
             ProjectInstance projectInstance = TestHelpers.CreateProjectInstanceFromRootElement(projectRootElement);
-            ProjectItemInstance itemInstance = projectInstance.GetItems("Foo").Single();
+            IPredictionItem itemInstance = projectInstance.ToPredictionProject().GetItems("Foo").Single();
 
             Assert.Equal(expectedResult, itemInstance.ShouldCopyToPublishDirectory());
         }
@@ -78,7 +78,7 @@ namespace Microsoft.Build.Prediction.Tests
             }
 
             ProjectInstance projectInstance = TestHelpers.CreateProjectInstanceFromRootElement(projectRootElement);
-            ProjectItemInstance itemInstance = projectInstance.GetItems("Foo").Single();
+            IPredictionItem itemInstance = projectInstance.ToPredictionProject().GetItems("Foo").Single();
 
             Assert.Equal(expectedResult, itemInstance.GetTargetPath());
         }
