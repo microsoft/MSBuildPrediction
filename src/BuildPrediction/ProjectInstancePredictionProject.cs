@@ -36,7 +36,11 @@ namespace Microsoft.Build.Prediction
         public string Directory => ProjectInstance.Directory;
 
         /// <inheritdoc/>
-        public int ItemCount => ProjectInstance.Items.Count;
+        /// <remarks>
+        /// Counted by item type: for a project instance over an immutable project (<see cref="ProjectInstance.FromImmutableProjectSource"/>),
+        /// <see cref="ProjectInstance.Items"/> creates every item instance to count them.
+        /// </remarks>
+        public int ItemCount => ProjectInstance.ItemTypes.Sum(itemType => ProjectInstance.GetItems(itemType).Count);
 
         /// <inheritdoc/>
         public IReadOnlyDictionary<string, IPredictionTarget> Targets
