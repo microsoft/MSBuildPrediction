@@ -1,0 +1,19 @@
+T:System.IO.File;Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+T:System.IO.Directory;Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+T:System.IO.FileInfo;Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+T:System.IO.DirectoryInfo;Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+T:System.IO.FileStream;Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.IO.StreamReader.#ctor(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.IO.StreamReader.#ctor(System.String,System.Boolean);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding,System.Boolean);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.IO.StreamReader.#ctor(System.String,System.Text.Encoding,System.Boolean,System.Int32);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.Linq.XDocument.Load(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.Linq.XDocument.Load(System.String,System.Xml.Linq.LoadOptions);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.Linq.XElement.Load(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.Linq.XElement.Load(System.String,System.Xml.Linq.LoadOptions);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.XmlDocument.Load(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.XmlReader.Create(System.String);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:System.Xml.XmlReader.Create(System.String,System.Xml.XmlReaderSettings,System.Xml.XmlParserContext);Use ProjectPredictionContext.FileSystem so hosts can observe and virtualize file system access
+M:Microsoft.Build.Prediction.IPredictionProject.EvaluateCondition(System.String);Use MsBuildHelpers.EvaluateConditionCarefully so the condition's Exists() checks go through ProjectPredictionContext.FileSystem

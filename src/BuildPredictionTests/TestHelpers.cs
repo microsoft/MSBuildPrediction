@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft. All rights reserved.
+// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -117,29 +117,34 @@ namespace Microsoft.Build.Prediction.Tests
 
         public static ProjectPredictions GetProjectPredictions(this IProjectPredictor predictor, ProjectInstance projectInstance, MSBuildFileSystemBase fileSystem = null)
         {
+            IPredictionProject project = projectInstance.ToPredictionProject();
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
             var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
-                projectInstance,
+                project,
                 predictor.GetType().Name,
-                fileSystem);
-            predictor.PredictInputsAndOutputs(projectInstance, predictionContext);
+                ToPredictionFileSystem(fileSystem));
+            predictor.PredictInputsAndOutputs(project, predictionContext);
             return projectPredictionCollector.Predictions;
         }
 
         public static ProjectPredictions GetProjectPredictions(this IProjectGraphPredictor predictor, string projectFile, MSBuildFileSystemBase fileSystem = null)
         {
             var graph = new ProjectGraph(projectFile, _globalProperties, new ProjectCollection());
-            var entryPointNode = graph.EntryPointNodes.Single();
+            ProjectGraphNode entryPoint = graph.EntryPointNodes.Single();
+            IPredictionGraphNode entryPointNode = graph.ToPredictionGraph().Single(node => node.GetProjectGraphNode() == entryPoint);
             var projectPredictionCollector = new DefaultProjectPredictionCollector();
             var predictionContext = new ProjectPredictionContext(
                 projectPredictionCollector,
-                entryPointNode.ProjectInstance,
+                entryPointNode.Project,
                 predictor.GetType().Name,
-                fileSystem);
+                ToPredictionFileSystem(fileSystem));
             predictor.PredictInputsAndOutputs(entryPointNode, predictionContext);
             return projectPredictionCollector.Predictions;
         }
+
+        public static PredictionFileSystem ToPredictionFileSystem(this MSBuildFileSystemBase fileSystem)
+            => fileSystem == null ? null : new MSBuildPredictionFileSystem(fileSystem);
 
         public static IReadOnlyCollection<PredictedItem> MakeAbsolute(this IReadOnlyCollection<PredictedItem> items, string baseDir)
             => items?.Select(item => new PredictedItem(Path.Combine(baseDir, item.Path), item.PredictedBy.ToArray())).ToList();

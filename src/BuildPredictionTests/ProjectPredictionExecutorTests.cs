@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Build.Construction;
-using Microsoft.Build.Execution;
 using Xunit;
 
 namespace Microsoft.Build.Prediction.Tests
@@ -175,7 +174,7 @@ namespace Microsoft.Build.Prediction.Tests
             }
 
             public void PredictInputsAndOutputs(
-                ProjectInstance projectInstance,
+                IPredictionProject projectInstance,
                 ProjectPredictionContext predictionContext)
             {
                 foreach (var item in _inputFiles)

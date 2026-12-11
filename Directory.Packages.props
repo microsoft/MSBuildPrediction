@@ -13,6 +13,7 @@
     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="$(MSBuildPackageVersion)" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" />
     <PackageVersion Include="Microsoft.NET.StringTools" Version="$(MSBuildPackageVersion)" />
+    <PackageVersion Include="System.Text.Json" Version="9.0.0" Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' " />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit.v3" Version="3.0.0" />
     <PackageVersion Include="xunit.analyzers" Version="1.23.0" />
