@@ -17,6 +17,10 @@ public sealed class LinkItemsPredictor : IProjectPredictor
     internal const string LibItemName = "Lib";
     internal const string ImpLibItemName = "ImpLib";
 
+    internal const string LinkCompiledPropertyName = "LinkCompiled";
+    internal const string LibCompiledPropertyName = "LibCompiled";
+    internal const string ImpLibCompiledPropertyName = "ImpLibCompiled";
+
     internal const string AdditionalDependenciesMetadata = "AdditionalDependencies";
     internal const string AdditionalLibraryDirectoriesMetadata = "AdditionalLibraryDirectories";
 
@@ -47,6 +51,11 @@ public sealed class LinkItemsPredictor : IProjectPredictor
         HashSet<string> reportedFiles,
         HashSet<string> reportedDirectories)
     {
+        if (!projectInstance.IsCppItemTypeConsumed(itemType))
+        {
+            return;
+        }
+
         ICollection<ProjectItemInstance> items = projectInstance.GetItems(itemType);
         if (items.Count == 0)
         {
