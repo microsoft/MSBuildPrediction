@@ -323,6 +323,26 @@ namespace Microsoft.Build.Prediction
         }
 
         /// <summary>
+        /// Determines whether a C++ build consumes items of the given type: Link, Lib, or ImpLib.
+        /// </summary>
+        /// <remarks>
+        /// Microsoft.CppBuild.targets runs the _Link, _Lib, and _ImpLib targets only when LinkCompiled, LibCompiled, and
+        /// ImpLibCompiled are true, respectively. Microsoft.Cpp.Common.props sets those properties based on ConfigurationType.
+        /// </remarks>
+        public static bool IsCppItemTypeConsumed(this ProjectInstance projectInstance, string itemType)
+        {
+            string propertyName = itemType switch
+            {
+                LinkItemsPredictor.LinkItemName => LinkItemsPredictor.LinkCompiledPropertyName,
+                LinkItemsPredictor.LibItemName => LinkItemsPredictor.LibCompiledPropertyName,
+                LinkItemsPredictor.ImpLibItemName => LinkItemsPredictor.ImpLibCompiledPropertyName,
+                _ => throw new ArgumentException($"Unexpected C++ item type: {itemType}", nameof(itemType)),
+            };
+
+            return projectInstance.GetPropertyValue(propertyName).Equals("true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Checks the paths a condition's Exists() functions test through <paramref name="fileSystem"/>, so a host file system
         /// observes them. This doesn't change the result. Every Exists() is checked, even one that a short-circuited
         /// And/Or wouldn't evaluate.

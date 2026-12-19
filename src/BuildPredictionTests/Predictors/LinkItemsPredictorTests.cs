@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Execution;
@@ -18,7 +19,7 @@ public sealed class LinkItemsPredictorTests
     [InlineData(LinkItemsPredictor.ImpLibItemName)]
     public void ItemDefinitionGroup(string itemType)
     {
-        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.vcxproj");
+        ProjectRootElement projectRootElement = CreateProjectRootElement(@"src\project.vcxproj");
 
         ProjectItemDefinitionElement itemDefinition = projectRootElement.AddItemDefinitionGroup().AddItemDefinition(itemType);
         itemDefinition.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, @"..\AdditionalDependency.lib;%(AdditionalDependencies)");
@@ -53,7 +54,7 @@ public sealed class LinkItemsPredictorTests
     [InlineData(LinkItemsPredictor.ImpLibItemName)]
     public void OverrideMetadata(string itemType)
     {
-        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.vcxproj");
+        ProjectRootElement projectRootElement = CreateProjectRootElement(@"src\project.vcxproj");
 
         ProjectItemDefinitionElement itemDefinition = projectRootElement.AddItemDefinitionGroup().AddItemDefinition(itemType);
         itemDefinition.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, @"..\AdditionalDependency.lib;%(AdditionalDependencies)");
@@ -90,7 +91,7 @@ public sealed class LinkItemsPredictorTests
     [InlineData(LinkItemsPredictor.ImpLibItemName)]
     public void AppendMetadata(string itemType)
     {
-        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.vcxproj");
+        ProjectRootElement projectRootElement = CreateProjectRootElement(@"src\project.vcxproj");
 
         ProjectItemDefinitionElement itemDefinition = projectRootElement.AddItemDefinitionGroup().AddItemDefinition(itemType);
         itemDefinition.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, @"..\AdditionalDependency.lib;%(AdditionalDependencies)");
@@ -129,7 +130,7 @@ public sealed class LinkItemsPredictorTests
     [InlineData(LinkItemsPredictor.ImpLibItemName)]
     public void DuplicatesAndSpaces(string itemType)
     {
-        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.vcxproj");
+        ProjectRootElement projectRootElement = CreateProjectRootElement(@"src\project.vcxproj");
 
         ProjectItemDefinitionElement itemDefinition = projectRootElement.AddItemDefinitionGroup().AddItemDefinition(itemType);
         itemDefinition.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, @"..\AdditionalDependency.lib;%(AdditionalDependencies)");
@@ -169,7 +170,7 @@ public sealed class LinkItemsPredictorTests
     [Fact]
     public void SkipOtherProjectTypes()
     {
-        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.csproj");
+        ProjectRootElement projectRootElement = CreateProjectRootElement(@"src\project.csproj");
 
         ProjectItemDefinitionElement itemDefinition = projectRootElement.AddItemDefinitionGroup().AddItemDefinition(LinkItemsPredictor.LinkItemName);
         itemDefinition.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, @"..\AdditionalDependency.lib;%(AdditionalDependencies)");
@@ -181,5 +182,57 @@ public sealed class LinkItemsPredictorTests
         new LinkItemsPredictor()
             .GetProjectPredictions(projectInstance)
             .AssertNoPredictions();
+    }
+
+    [Theory]
+    [InlineData(true, false, false)] // Application, or DynamicLibrary without GenerateImportLib
+    [InlineData(true, false, true)] // DynamicLibrary with GenerateImportLib
+    [InlineData(false, true, false)] // StaticLibrary
+    [InlineData(false, false, false)] // Utility
+    public void OnlyItemTypesConsumedByTheBuild(bool linkCompiled, bool libCompiled, bool impLibCompiled)
+    {
+        ProjectRootElement projectRootElement = ProjectRootElement.Create(@"src\project.vcxproj");
+        projectRootElement.AddProperty(LinkItemsPredictor.LinkCompiledPropertyName, linkCompiled.ToString());
+        projectRootElement.AddProperty(LinkItemsPredictor.LibCompiledPropertyName, libCompiled.ToString());
+        projectRootElement.AddProperty(LinkItemsPredictor.ImpLibCompiledPropertyName, impLibCompiled.ToString());
+
+        var expectedInputFiles = new List<PredictedItem>();
+        var expectedInputDirectories = new List<PredictedItem>();
+        AddItemAndExpectations(LinkItemsPredictor.LinkItemName, linkCompiled);
+        AddItemAndExpectations(LinkItemsPredictor.LibItemName, libCompiled);
+        AddItemAndExpectations(LinkItemsPredictor.ImpLibItemName, impLibCompiled);
+
+        ProjectInstance projectInstance = TestHelpers.CreateProjectInstanceFromRootElement(projectRootElement);
+        new LinkItemsPredictor()
+            .GetProjectPredictions(projectInstance)
+            .AssertPredictions(
+                projectInstance,
+                expectedInputFiles.MakeAbsolute(Directory.GetCurrentDirectory()),
+                expectedInputDirectories.MakeAbsolute(Directory.GetCurrentDirectory()),
+                null,
+                null);
+
+        void AddItemAndExpectations(string itemType, bool isConsumed)
+        {
+            ProjectItemElement item = projectRootElement.AddItem(itemType, $@"..\{itemType}.lib");
+            item.AddMetadata(LinkItemsPredictor.AdditionalDependenciesMetadata, $@"..\{itemType}Dependency.lib");
+            item.AddMetadata(LinkItemsPredictor.AdditionalLibraryDirectoriesMetadata, $@"..\{itemType}Directory");
+
+            if (isConsumed)
+            {
+                expectedInputFiles.Add(new PredictedItem($"{itemType}.lib", nameof(LinkItemsPredictor)));
+                expectedInputFiles.Add(new PredictedItem($"{itemType}Dependency.lib", nameof(LinkItemsPredictor)));
+                expectedInputDirectories.Add(new PredictedItem($"{itemType}Directory", nameof(LinkItemsPredictor)));
+            }
+        }
+    }
+
+    private static ProjectRootElement CreateProjectRootElement(string path)
+    {
+        ProjectRootElement projectRootElement = ProjectRootElement.Create(path);
+        projectRootElement.AddProperty(LinkItemsPredictor.LinkCompiledPropertyName, "true");
+        projectRootElement.AddProperty(LinkItemsPredictor.LibCompiledPropertyName, "true");
+        projectRootElement.AddProperty(LinkItemsPredictor.ImpLibCompiledPropertyName, "true");
+        return projectRootElement;
     }
 }

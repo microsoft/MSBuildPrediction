@@ -38,6 +38,11 @@ namespace Microsoft.Build.Prediction.Predictors
 
         private void ReportInputsForItemType(ProjectPredictionContext predictionContext, ProjectInstance projectInstance, string itemType, HashSet<string> reportedInputs)
         {
+            if (!projectInstance.IsCppItemTypeConsumed(itemType))
+            {
+                return;
+            }
+
             ICollection<ProjectItemInstance> items = projectInstance.GetItems(itemType);
             if (items.Count == 0)
             {
@@ -49,7 +54,7 @@ namespace Microsoft.Build.Prediction.Predictors
                 string moduleDefinitionFile = item.GetMetadataValue(ModuleDefinitionFileMetadata).Trim();
                 if (!string.IsNullOrEmpty(moduleDefinitionFile) && reportedInputs.Add(moduleDefinitionFile))
                 {
-                    predictionContext.ReportInputDirectory(moduleDefinitionFile);
+                    predictionContext.ReportInputFile(moduleDefinitionFile);
                 }
             }
         }

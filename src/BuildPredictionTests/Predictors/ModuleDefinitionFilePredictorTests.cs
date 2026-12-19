@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Execution;
@@ -11,22 +12,36 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
 {
     public class ModuleDefinitionFilePredictorTests
     {
-        [Fact]
-        public void FindItems()
+        [Theory]
+        [InlineData(true, false, false)] // Application, or DynamicLibrary without GenerateImportLib
+        [InlineData(true, false, true)] // DynamicLibrary with GenerateImportLib
+        [InlineData(false, true, false)] // StaticLibrary
+        [InlineData(false, false, false)] // Utility
+        public void FindItems(bool linkCompiled, bool libCompiled, bool impLibCompiled)
         {
-            ProjectInstance projectInstance = CreateTestProjectInstance(@"project.vcxproj");
-            var expectedInputDirectories = new[]
+            ProjectInstance projectInstance = CreateTestProjectInstance(@"project.vcxproj", linkCompiled, libCompiled, impLibCompiled);
+            var expectedInputFiles = new List<PredictedItem>();
+            if (linkCompiled)
             {
-                new PredictedItem("Link.def", nameof(ModuleDefinitionFilePredictor)),
-                new PredictedItem("Lib.def", nameof(ModuleDefinitionFilePredictor)),
-                new PredictedItem("ImpLib.def", nameof(ModuleDefinitionFilePredictor)),
-            };
+                expectedInputFiles.Add(new PredictedItem("Link.def", nameof(ModuleDefinitionFilePredictor)));
+            }
+
+            if (libCompiled)
+            {
+                expectedInputFiles.Add(new PredictedItem("Lib.def", nameof(ModuleDefinitionFilePredictor)));
+            }
+
+            if (impLibCompiled)
+            {
+                expectedInputFiles.Add(new PredictedItem("ImpLib.def", nameof(ModuleDefinitionFilePredictor)));
+            }
+
             new ModuleDefinitionFilePredictor()
                 .GetProjectPredictions(projectInstance)
                 .AssertPredictions(
                     projectInstance,
+                    expectedInputFiles.MakeAbsolute(Directory.GetCurrentDirectory()),
                     null,
-                    expectedInputDirectories.MakeAbsolute(Directory.GetCurrentDirectory()),
                     null,
                     null);
         }
@@ -34,15 +49,18 @@ namespace Microsoft.Build.Prediction.Tests.Predictors
         [Fact]
         public void SkipOtherProjectTypes()
         {
-            ProjectInstance projectInstance = CreateTestProjectInstance(@"project.csproj");
+            ProjectInstance projectInstance = CreateTestProjectInstance(@"project.csproj", linkCompiled: true, libCompiled: true, impLibCompiled: true);
             new ModuleDefinitionFilePredictor()
                 .GetProjectPredictions(projectInstance)
                 .AssertNoPredictions();
         }
 
-        private static ProjectInstance CreateTestProjectInstance(string fileName)
+        private static ProjectInstance CreateTestProjectInstance(string fileName, bool linkCompiled, bool libCompiled, bool impLibCompiled)
         {
             ProjectRootElement projectRootElement = ProjectRootElement.Create(fileName);
+            projectRootElement.AddProperty(LinkItemsPredictor.LinkCompiledPropertyName, linkCompiled.ToString());
+            projectRootElement.AddProperty(LinkItemsPredictor.LibCompiledPropertyName, libCompiled.ToString());
+            projectRootElement.AddProperty(LinkItemsPredictor.ImpLibCompiledPropertyName, impLibCompiled.ToString());
 
             projectRootElement.AddItemDefinitionGroup()
                 .AddItemDefinition(ModuleDefinitionFilePredictor.LinkItemName)
